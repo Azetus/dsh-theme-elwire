@@ -15,13 +15,30 @@ window.__ModuleLoader__.load({
 
     /* ────────────────────────────── palette ────────────────────────────── */
 
-    // The reference palette: a warm black console lit by amber electroluminescent
-    // wire, with cream cores and a single coral fault colour.
-    const P = {
-      bg: '#191513', text: '#FFAF5F', active: '#FFD75F', core: '#FFFFD7',
-      muted: '#AF875F', line: '#875F00', unlit: '#5F5F00', error: '#FF5F5F',
-      ink: '#FFE76A', bloom: '#FF9900',
+    // Two electroluminescent tubes on the same warm-black console. `amber` is
+    // the reference palette; `gold` raises the primary colour to the reference's
+    // "original colour" ink (#FFE76A) and re-ladders the dim end so text and
+    // emphasis never collapse into one value. Both palettes share a shape, so
+    // every derivation in buildTokens() works unchanged.
+    const PALETTES = {
+      amber: {
+        bg: '#191513', text: '#FFAF5F', active: '#FFD75F', core: '#FFFFD7',
+        muted: '#AF875F', line: '#875F00', unlit: '#5F5F00', error: '#FF5F5F',
+        ink: '#FFE76A', bloom: '#FF9900',
+      },
+      gold: {
+        bg: '#191513', text: '#FFE76A', active: '#FFD75F', core: '#FFFFD7',
+        muted: '#C4A46A', line: '#8A6A00', unlit: '#625A00', error: '#FF5F5F',
+        ink: '#FFF7C2', bloom: '#FFB300',
+      },
     }
+    const PALETTE_IDS = Object.keys(PALETTES)
+    /** Palette used when nothing is stored or the stored id is unknown. */
+    const DEFAULT_PALETTE = 'amber'
+    /** Durable palette choice; the plugin owns it, the host settings do not. */
+    const PALETTE_KEY = 'dsh-theme-elwire:palette'
+    /** One palette by id, falling back to the default. */
+    const paletteOf = (id) => PALETTES[id] ?? PALETTES[DEFAULT_PALETTE]
 
     const parseHex = (value) => {
       const n = parseInt(value.slice(1), 16)
@@ -50,9 +67,11 @@ window.__ModuleLoader__.load({
      * literals keep each token readable on its own in DevTools. The skin is
      * always dark, so the light and dark members of every pair are identical —
      * switching the host appearance never repaints into a half-themed state.
+     * @param {string} [paletteId] - palette id; unknown ids fall back to the default.
      * @returns {Record<string, { light: string, dark: string }>}
      */
-    function buildTokens() {
+    function buildTokens(paletteId = DEFAULT_PALETTE) {
+      const P = paletteOf(paletteId)
       const lift = (t) => mix(P.bg, P.text, t)
       const shade = (t) => mix(P.bg, '#000000', t)
       const flat = {
@@ -242,6 +261,26 @@ window.__ModuleLoader__.load({
         '--dsw-elevation-panel': `0 0 0 1px ${rgba(P.text, 0.12)}, 0 0 16px ${rgba(P.bloom, 0.1)}`,
         '--dsw-elevation-prominent': `0 0 0 1px ${rgba(P.text, 0.18)}, 0 0 24px ${rgba(P.bloom, 0.16)}`,
         '--dsw-elevation-soft': `0 0 12px ${rgba(P.bloom, 0.1)}`,
+
+        /* ── skin variables ─────────────────────────────────────────────── */
+        // Written through the same layer as the tokens, so one palette switch
+        // retints the glow layers, the scanline tint and the focus ring too.
+        // The static sheet repeats the amber values as a fallback for the case
+        // where the theme service is unavailable.
+        '--el-bg': P.bg,
+        '--el-text': P.text,
+        '--el-active': P.active,
+        '--el-core': P.core,
+        '--el-muted': P.muted,
+        '--el-line': P.line,
+        '--el-unlit': P.unlit,
+        '--el-error': P.error,
+        '--el-ink': P.ink,
+        '--el-bloom': P.bloom,
+        '--el-rule': P.line,
+        '--el-glow-soft': `0 0 3px ${rgba(P.bloom, 0.22)}`,
+        '--el-glow-strong': `0 0 1px ${P.core}, 0 0 3px ${rgba(P.bloom, 0.9)}, 0 0 9px ${rgba(P.bloom, 0.45)}, 0 0 20px ${rgba(P.bloom, 0.22)}`,
+        '--dsw-focus-ring-color': P.active,
       }
 
       const tokens = {}
@@ -251,37 +290,56 @@ window.__ModuleLoader__.load({
 
     /* ───────────────────────────── stylesheet ──────────────────────────── */
 
+    /**
+     * Palette declarations as CSS text. A fallback only: the live values arrive
+     * through the token layer, which writes them inline on <body>.
+     * @param {string} paletteId - palette id.
+     * @returns {string} semicolon-separated declarations, no trailing semicolon.
+     */
+    const paletteCss = (paletteId) => {
+      const P = paletteOf(paletteId)
+      return [
+        `--el-bg: ${P.bg}`,
+        `--el-text: ${P.text}`,
+        `--el-active: ${P.active}`,
+        `--el-core: ${P.core}`,
+        `--el-muted: ${P.muted}`,
+        `--el-line: ${P.line}`,
+        `--el-unlit: ${P.unlit}`,
+        `--el-error: ${P.error}`,
+        `--el-ink: ${P.ink}`,
+        `--el-bloom: ${P.bloom}`,
+        `--el-rule: ${P.line}`,
+        `--el-glow-soft: 0 0 3px ${rgba(P.bloom, 0.22)}`,
+        `--el-glow-strong: 0 0 1px ${P.core}, 0 0 3px ${rgba(P.bloom, 0.9)}, 0 0 9px ${rgba(P.bloom, 0.45)}, 0 0 20px ${rgba(P.bloom, 0.22)}`,
+        `--dsw-focus-ring-color: ${P.active}`,
+      ].join('; ')
+    }
+
     // Everything here is scoped to the root attribute the plugin owns, so the
     // sheet is inert (and harmless) while the theme is disabled, and the host
     // palette returns untouched.
     const CSS = `
 html[data-dsh-elwire] {
   color-scheme: dark !important;
-  background-color: #191513;
-  --el-core: #FFFFD7;
-  --el-ink: #FFE76A;
-  --el-bloom: #FF9900;
-  --el-amber: #FFAF5F;
-  --el-rule: #875F00;
-  --el-glow-soft: 0 0 3px rgba(255, 153, 0, 0.22);
-  --el-glow-strong: 0 0 1px #FFFFD7, 0 0 3px rgba(255, 153, 0, 0.9), 0 0 9px rgba(255, 153, 0, 0.45), 0 0 20px rgba(255, 153, 0, 0.22);
-  --dsw-focus-ring-color: #FFD75F;
+  background-color: var(--el-bg);
+  ${paletteCss(DEFAULT_PALETTE)};
 }
 html[data-dsh-elwire] body {
-  background-color: #191513;
+  background-color: var(--el-bg);
   text-shadow: var(--el-glow-soft);
   caret-color: var(--el-core);
 }
 html[data-dsh-elwire] [data-windows-titlebar] {
-  box-shadow: inset 0 -1px 0 rgba(255, 175, 95, 0.18);
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--el-text) 18%, transparent);
 }
 html[data-dsh-elwire] ::selection {
-  background: rgba(255, 215, 95, 0.28);
+  background: color-mix(in srgb, var(--el-active) 28%, transparent);
   color: var(--el-core);
   text-shadow: none;
 }
 html[data-dsh-elwire] :focus-visible {
-  outline-color: #FFD75F;
+  outline-color: var(--el-active);
 }
 html[data-dsh-elwire] pre,
 html[data-dsh-elwire] code,
@@ -295,7 +353,7 @@ html[data-dsh-elwire] h3,
 html[data-dsh-elwire] h4,
 html[data-dsh-elwire] h5,
 html[data-dsh-elwire] h6 {
-  text-shadow: 0 0 1px #FFFFD7, 0 0 4px rgba(255, 153, 0, 0.55), 0 0 14px rgba(255, 153, 0, 0.25);
+  text-shadow: 0 0 1px var(--el-core), 0 0 4px color-mix(in srgb, var(--el-bloom) 55%, transparent), 0 0 14px color-mix(in srgb, var(--el-bloom) 25%, transparent);
 }
 html[data-dsh-elwire] hr {
   border: 0;
@@ -305,21 +363,21 @@ html[data-dsh-elwire] hr {
    not text, so it takes a drop-shadow filter instead of a text shadow. */
 html[data-dsh-elwire] :is([class*="_brandMark"], [class*="_railMark"]) {
   filter:
-    drop-shadow(0 0 1px #FFFFD7)
-    drop-shadow(0 0 4px rgba(255, 183, 60, 0.8))
-    drop-shadow(0 0 12px rgba(255, 153, 0, 0.45));
+    drop-shadow(0 0 1px var(--el-core))
+    drop-shadow(0 0 4px color-mix(in srgb, var(--el-bloom) 80%, transparent))
+    drop-shadow(0 0 12px color-mix(in srgb, var(--el-bloom) 45%, transparent));
 }
 /* Sidebar content: a low resting glow that rises to the strong one under the
    pointer, so panel rows, workspace rows and session rows light up in turn. */
 html[data-dsh-elwire] [class*="_sidebarCol"] {
-  text-shadow: 0 0 4px rgba(255, 153, 0, 0.32);
+  text-shadow: 0 0 4px color-mix(in srgb, var(--el-bloom) 32%, transparent);
 }
 html[data-dsh-elwire] [class*="_sidebarCol"] :is(button, a, [role="treeitem"], [role="button"], [role="tab"]):hover,
 html[data-dsh-elwire] [class*="_sidebarCol"] :is(button, a, [role="treeitem"], [role="button"], [role="tab"]):focus-visible {
   text-shadow: var(--el-glow-strong);
 }
 html[data-dsh-elwire] [class*="_sidebarCol"] :is(button, [role="treeitem"]):hover :is(svg, img) {
-  filter: drop-shadow(0 0 5px rgba(255, 170, 60, 0.7));
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--el-bloom) 70%, transparent));
 }
 /* Session header: the current title always carries the strong glow, the View
    tab strip rests soft, and the selected tab is the lit one. */
@@ -338,16 +396,16 @@ html[data-dsh-elwire] [data-conversation-tabs] [role="tab"][aria-selected="true"
    body[data-ds-dark-theme] block; the values in a block's inline style still
    read these variables at paint time. */
 html[data-dsh-elwire] body {
-  --shiki-foreground: #FFAF5F;
-  --shiki-token-constant: #FFE76A;
-  --shiki-token-string: #FFAF5F;
-  --shiki-token-comment: #8A6B47;
-  --shiki-token-keyword: #FFD75F;
-  --shiki-token-parameter: #FF9900;
-  --shiki-token-function: #FFFFD7;
-  --shiki-token-string-expression: #FFC98A;
-  --shiki-token-punctuation: #AF875F;
-  --shiki-token-link: #FFD75F;
+  --shiki-foreground: var(--el-text);
+  --shiki-token-constant: var(--el-ink);
+  --shiki-token-string: var(--el-text);
+  --shiki-token-comment: color-mix(in srgb, var(--el-muted) 72%, transparent);
+  --shiki-token-keyword: var(--el-active);
+  --shiki-token-parameter: var(--el-bloom);
+  --shiki-token-function: var(--el-core);
+  --shiki-token-string-expression: color-mix(in srgb, var(--el-text) 78%, var(--el-core));
+  --shiki-token-punctuation: var(--el-muted);
+  --shiki-token-link: var(--el-active);
 }
 /* One static scanline + vignette pass: decoration only, never interactive. */
 html[data-dsh-elwire] body::after {
@@ -370,15 +428,21 @@ html[data-dsh-elwire] body::after {
 
     const ZH = {
       title: 'EL 线框主题',
-      description: '电致发光复古外观：暖黑底、琥珀辉光、灯丝描边。固定深色，不修改字体。',
+      description: '电致发光复古外观：暖黑底、灯丝辉光、描边。固定深色，不修改字体。',
       on: '已开启',
       off: '已关闭',
+      'palette.label': '配色',
+      'palette.amber': '琥珀橙',
+      'palette.gold': '金黄',
     }
     const EN = {
       title: 'EL wire theme',
-      description: 'Electroluminescent retro look: warm-black panels, amber glow, lit hairlines. Always dark; the font is untouched.',
+      description: 'Electroluminescent retro look: warm-black panels, lit hairlines, glowing type. Always dark; the font is untouched.',
       on: 'On',
       off: 'Off',
+      'palette.label': 'Palette',
+      'palette.amber': 'Amber',
+      'palette.gold': 'Gold',
     }
 
     const readDict = (locale) => {
@@ -472,7 +536,7 @@ html[data-dsh-elwire] body::after {
         let lines = groups.get(key)
         if (!lines) { lines = []; groups.set(key, lines) }
         lines.push(`html[data-dsh-elwire] ${selector}{text-shadow:var(--el-glow-strong)}`)
-        lines.push(`html[data-dsh-elwire] ${selector} :is(svg,img){filter:drop-shadow(0 0 5px rgba(255,170,60,0.7))}`)
+        lines.push(`html[data-dsh-elwire] ${selector} :is(svg,img){filter:drop-shadow(0 0 5px color-mix(in srgb, var(--el-bloom) 70%, transparent))}`)
       }
       let css = ''
       for (const [condition, lines] of groups) {
@@ -493,6 +557,7 @@ html[data-dsh-elwire] body::after {
       const locale = ctx.get('locale')
 
       let enabled = readEnabled()
+      let palette = readPalette()
       /** Disposer of the live token-override layer, if any. */
       let layerDispose = null
       /** True while a layer registration is in flight, to absorb the echo. */
@@ -502,21 +567,35 @@ html[data-dsh-elwire] body::after {
       let applying = false
 
       const listeners = new Set()
+      // One stable snapshot object: useSyncExternalStore re-renders by identity,
+      // and the row reads both controls from the same value.
+      let snapshot = { enabled, palette }
+      const notify = () => {
+        snapshot = { enabled, palette }
+        for (const listener of [...listeners]) {
+          try { listener() } catch { /* one broken subscriber must not stop the rest */ }
+        }
+      }
       const rowStore = {
         subscribe(listener) {
           listeners.add(listener)
           return () => { listeners.delete(listener) }
         },
-        get() { return enabled },
-        set(next) {
+        get() { return snapshot },
+        setEnabled(next) {
           const value = Boolean(next)
           if (value === enabled) return
           enabled = value
           writeEnabled(value)
           applyState()
-          for (const listener of [...listeners]) {
-            try { listener() } catch { /* a broken row must not stop the others */ }
-          }
+          notify()
+        },
+        setPalette(next) {
+          if (next === palette || !(next in PALETTES)) return
+          palette = next
+          writePalette(next)
+          refreshLayer()
+          notify()
         },
       }
 
@@ -548,7 +627,7 @@ html[data-dsh-elwire] body::after {
         if (layerDispose || layerPending || !theme) return
         layerPending = true
         try {
-          layerDispose = theme.overrideTokens(ID, buildTokens())
+          layerDispose = theme.overrideTokens(ID, buildTokens(palette))
         } catch (error) {
           console.error(`[${ID}] could not register the token layer`, error)
         } finally {
@@ -561,6 +640,20 @@ html[data-dsh-elwire] body::after {
         const dispose = layerDispose
         layerDispose = null
         try { dispose() } catch { /* already gone */ }
+      }
+
+      /**
+       * Re-register the layer with the current palette. Re-registering under the
+       * same source replaces the whole layer atomically, so there is no moment
+       * where the host palette shows through between the two states.
+       */
+      const refreshLayer = () => {
+        if (!enabled || !theme) return
+        try {
+          layerDispose = theme.overrideTokens(ID, buildTokens(palette))
+        } catch (error) {
+          console.error(`[${ID}] could not refresh the token layer`, error)
+        }
       }
 
       /** Project the on/off choice onto the document. Idempotent. */
@@ -646,9 +739,10 @@ html[data-dsh-elwire] body::after {
           : () => 0
 
         function ElwireRow() {
-          const on = React.useSyncExternalStore(rowStore.subscribe, rowStore.get, rowStore.get)
+          const state = React.useSyncExternalStore(rowStore.subscribe, rowStore.get, rowStore.get)
           // Re-render when the active locale changes; the revision is the key.
           React.useSyncExternalStore(localeSubscribe, localeRevision, localeRevision)
+          const on = state.enabled
           const label = t('title')
           const description = t('description')
           return h('div', {
@@ -679,7 +773,7 @@ html[data-dsh-elwire] body::after {
                 height: '6px',
                 flex: 'none',
                 background: on ? 'var(--el-core, var(--dsw-alias-brand-primary))' : 'var(--dsw-alias-state-idle-primary)',
-                boxShadow: on ? '0 0 3px var(--el-bloom, transparent), 0 0 10px rgba(255, 153, 0, 0.55)' : 'none',
+                boxShadow: on ? '0 0 3px var(--el-bloom, transparent), 0 0 10px color-mix(in srgb, var(--el-bloom, #FF9900) 55%, transparent)' : 'none',
               },
             }),
             label),
@@ -691,14 +785,57 @@ html[data-dsh-elwire] body::after {
                 color: 'var(--dsw-alias-label-secondary)',
                 maxWidth: '42em',
               },
-            }, description)),
+            }, description),
+            h('div', {
+              role: 'group',
+              'aria-label': t('palette.label'),
+              style: { display: 'flex', gap: '8px', marginTop: '10px', flexWrap: 'wrap' },
+            },
+            ...PALETTE_IDS.map((id) => {
+              const colors = PALETTES[id]
+              const selected = state.palette === id
+              return h('button', {
+                key: id,
+                type: 'button',
+                'aria-pressed': selected,
+                onClick: () => rowStore.setPalette(id),
+                style: {
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '4px 8px',
+                  borderRadius: '2px',
+                  border: selected
+                    ? '1px solid var(--dsw-alias-brand-primary)'
+                    : '1px solid var(--dsw-alias-border-l2)',
+                  background: colors.bg,
+                  color: colors.text,
+                  font: 'inherit',
+                  fontSize: '12px',
+                  lineHeight: '18px',
+                  cursor: 'pointer',
+                  opacity: on ? 1 : 0.6,
+                },
+              },
+              h('span', {
+                'aria-hidden': true,
+                style: {
+                  width: '10px',
+                  height: '10px',
+                  flex: 'none',
+                  background: colors.text,
+                  boxShadow: `0 0 4px ${colors.bloom}`,
+                },
+              }),
+              t(`palette.${id}`))
+            }))),
           h('button', {
             type: 'button',
             role: 'switch',
             'aria-checked': on,
             'aria-label': label,
             title: on ? t('on') : t('off'),
-            onClick: () => rowStore.set(!on),
+            onClick: () => rowStore.setEnabled(!on),
             style: {
               flex: 'none',
               position: 'relative',
@@ -820,9 +957,23 @@ html[data-dsh-elwire] body::after {
       try { localStorage.setItem(STORAGE_KEY, value ? '1' : '0') } catch { /* storage may be blocked */ }
     }
 
+    const readPalette = () => {
+      try {
+        const stored = localStorage.getItem(PALETTE_KEY)
+        return stored !== null && stored in PALETTES ? stored : DEFAULT_PALETTE
+      } catch {
+        return DEFAULT_PALETTE
+      }
+    }
+
+    const writePalette = (value) => {
+      try { localStorage.setItem(PALETTE_KEY, value) } catch { /* storage may be blocked */ }
+    }
+
     // Exposed for tests and inspection only; the loader reads inject/apply.
     return {
-      inject: ['theme'], apply, buildTokens, CSS, PALETTE: P, STORAGE_KEY, ATTR,
+      inject: ['theme'], apply, buildTokens, CSS, PALETTES, PALETTE_IDS, DEFAULT_PALETTE,
+      STORAGE_KEY, PALETTE_KEY, ATTR,
       hover: { pickHoverSelectors, buildHoverCss, HOVER_CAP },
     }
   },

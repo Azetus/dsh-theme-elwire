@@ -35,7 +35,7 @@ for (const [name, pair] of Object.entries(tokens)) {
   assert.equal(typeof pair.dark, 'string', `${name}.dark must be a string`)
   assert.equal(pair.light, pair.dark, `${name} must not differ between schemes`)
   assert.ok(!/undefined|object Object|NaN/u.test(pair.light), `${name} has a malformed value: ${pair.light}`)
-  assert.match(name, /^--dsw-[a-z0-9-]+$/u, `${name} must be a --dsw-* custom property`)
+  assert.match(name, /^--(?:dsw|el)-[a-z0-9-]+$/u, `${name} must be a --dsw-* or --el-* custom property`)
 }
 
 /* The tokens the host marks as required at the override boundary. */
@@ -50,7 +50,19 @@ for (const required of [
   assert.ok(tokens[required], `missing required token ${required}`)
 }
 
-/* Contrast: the interface lives on these three surfaces. */
+/* Both palettes carry the full, identical key set, and the gold one really is
+   the reference "original colour". */
+const paletteIds = api.PALETTE_IDS
+assert.deepEqual([...paletteIds].sort(), ['amber', 'gold'], 'two palettes are expected')
+for (const id of paletteIds) {
+  const set = api.buildTokens(id)
+  assert.deepEqual(Object.keys(set).sort(), [...names].sort(), `${id} palette changes the key set`)
+}
+assert.equal(api.buildTokens('gold')['--dsw-alias-label-primary'].dark, '#FFE76A')
+assert.equal(api.buildTokens('unknown')['--dsw-alias-label-primary'].dark, tokens['--dsw-alias-label-primary'].dark)
+assert.ok(tokens['--el-glow-strong'], 'the glow must follow the palette')
+
+/* Contrast: the interface lives on these three surfaces, in every palette. */
 const channel = (value) => {
   const n = parseInt(value.slice(1), 16)
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
@@ -68,11 +80,14 @@ const contrast = (a, b) => {
 }
 const readable = (fg, bg) => contrast(tokens[fg].dark, tokens[bg].dark)
 
-for (const fg of ['--dsw-alias-label-primary', '--dsw-alias-label-secondary']) {
-  for (const bg of ['--dsw-alias-bg-base', '--dsw-alias-bg-layer-1', '--dsw-alias-bg-layer-2']) {
-    const ratio = readable(fg, bg)
-    const floor = fg === '--dsw-alias-label-primary' ? 4.5 : 3
-    assert.ok(ratio >= floor, `${fg} on ${bg} is only ${ratio.toFixed(2)}:1 (needs ${floor})`)
+for (const id of paletteIds) {
+  const set = api.buildTokens(id)
+  for (const fg of ['--dsw-alias-label-primary', '--dsw-alias-label-secondary']) {
+    for (const bg of ['--dsw-alias-bg-base', '--dsw-alias-bg-layer-1', '--dsw-alias-bg-layer-2']) {
+      const ratio = contrast(set[fg].dark, set[bg].dark)
+      const floor = fg === '--dsw-alias-label-primary' ? 4.5 : 3
+      assert.ok(ratio >= floor, `${id}: ${fg} on ${bg} is only ${ratio.toFixed(2)}:1 (needs ${floor})`)
+    }
   }
 }
 
@@ -143,4 +158,4 @@ assert.ok(mediaCss.startsWith('@media (hover: hover){'), mediaCss)
 const many = Array.from({ length: HOVER_CAP + 60 }, (_, index) => ({ selectorText: `.h${index}:hover` }))
 assert.equal(pickHoverSelectors(many).length, HOVER_CAP)
 
-console.log(`ok — ${names.length} tokens, contrast ${readable('--dsw-alias-label-primary', '--dsw-alias-bg-base').toFixed(2)}:1, stylesheet ${css.length} bytes, hover cap ${HOVER_CAP}`)
+console.log(`ok — ${names.length} tokens × ${paletteIds.length} palettes, contrast ${readable('--dsw-alias-label-primary', '--dsw-alias-bg-base').toFixed(2)}:1, stylesheet ${css.length} bytes, hover cap ${HOVER_CAP}`)
