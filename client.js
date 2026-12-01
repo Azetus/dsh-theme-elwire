@@ -390,6 +390,97 @@ html[data-dsh-elwire] body::after {
       }
     }
 
+    /* ──────────────────────────── hover glow ───────────────────────────── */
+
+    /** Upper bound on mirrored hover selectors: a pathological sheet must not
+     *  turn the injected stylesheet, or a hover repaint, into a problem. */
+    const HOVER_CAP = 400
+
+    /**
+     * Split a selector list on top-level commas only, so a comma inside
+     * `:is(a, b)` never splits one selector in two.
+     * @param {string} text - selector list.
+     * @returns {string[]} selectors.
+     */
+    const splitSelectorList = (text) => {
+      const parts = []
+      let current = ''
+      let depth = 0
+      for (const char of text) {
+        if (char === '(' || char === '[') depth += 1
+        else if (char === ')' || char === ']') depth -= 1
+        if (char === ',' && depth === 0) {
+          parts.push(current.trim())
+          current = ''
+        } else {
+          current += char
+        }
+      }
+      if (current.trim()) parts.push(current.trim())
+      return parts
+    }
+
+    /**
+     * Whether a complex selector has a subject worth glowing. A subject of `*`,
+     * `:root`, `html` or `body` hovers the whole page and would light up every
+     * descendant at once, so those are dropped.
+     * @param {string} selector - one complex selector.
+     * @returns {boolean} true when the glow may be mirrored onto it.
+     */
+    const usableHoverSubject = (selector) => {
+      if (/:root/iu.test(selector)) return false
+      const compound = selector.trim().split(/[\s>+~]+/u).filter(Boolean).at(-1) ?? ''
+      const subject = compound
+        .replace(/::[a-z-]+(?:\([^)]*\))?/giu, '')
+        .replace(/:[a-z-]+(?:\([^)]*\))?/giu, '')
+        .trim()
+      if (subject === '' || subject === '*') return false
+      return !/^(?:html|body)$/iu.test(subject)
+    }
+
+    /**
+     * Reduce the host's raw hover selectors to the ones this skin mirrors.
+     * @param {{ selectorText?: string, conditions?: string[] }[]} raw - rules read from the CSSOM.
+     * @returns {{ selector: string, conditions: string[] }[]} deduplicated entries.
+     */
+    const pickHoverSelectors = (raw) => {
+      const picked = []
+      const seen = new Set()
+      for (const { selectorText, conditions = [] } of raw) {
+        if (typeof selectorText !== 'string' || !selectorText.includes(':hover')) continue
+        for (const part of splitSelectorList(selectorText)) {
+          if (!part.includes(':hover') || seen.has(part)) continue
+          if (!usableHoverSubject(part)) continue
+          seen.add(part)
+          picked.push({ selector: part, conditions })
+          if (picked.length >= HOVER_CAP) return picked
+        }
+      }
+      return picked
+    }
+
+    /**
+     * Build the mirrored stylesheet: every hovered subject carries the strong
+     * glow, and artwork inside it gets the light ring a text shadow cannot give.
+     * @param {{ selector: string, conditions: string[] }[]} entries - picked entries.
+     * @returns {string} CSS text.
+     */
+    const buildHoverCss = (entries) => {
+      const groups = new Map()
+      for (const { selector, conditions } of entries) {
+        const key = conditions.join(' and ')
+        let lines = groups.get(key)
+        if (!lines) { lines = []; groups.set(key, lines) }
+        lines.push(`html[data-dsh-elwire] ${selector}{text-shadow:var(--el-glow-strong)}`)
+        lines.push(`html[data-dsh-elwire] ${selector} :is(svg,img){filter:drop-shadow(0 0 5px rgba(255,170,60,0.7))}`)
+      }
+      let css = ''
+      for (const [condition, lines] of groups) {
+        css += condition === '' ? lines.join('') : `@media ${condition}{${lines.join('')}}`
+      }
+      return css
+    }
+
     /* ────────────────────────────── runtime ────────────────────────────── */
 
     /**
@@ -508,9 +599,12 @@ html[data-dsh-elwire] body::after {
       }, `${ID}: root scope and token layer`)
 
       // 2. Owned stylesheet. Re-injection after an apply refresh keeps the
-      //    content current instead of stacking a second element.
+      //    content current instead of stacking a second element. Head is
+      //    checked because a synchronous effect can run before the document
+      //    head exists during an early boot, and a throw here would leave the
+      //    entry unactivated.
       ctx.effect(() => {
-        if (typeof document === 'undefined') return
+        if (typeof document === 'undefined' || document.head === null) return
         const selector = `style[data-plugin-css="${ID}/elwire.css"]`
         const existing = document.querySelector(selector)
         if (existing) {
@@ -633,12 +727,82 @@ html[data-dsh-elwire] body::after {
           })))
         }
 
-        ctx.effect(() => slots.inject('settings.general.item', () => slots.register({
-          name: 'settings.general.item',
-          id: 'elwire',
-          order: 13,
-        }, ElwireRow)), `${ID}: settings row`)
+        // A duplicate registration would throw out of apply, so the failure is
+        // contained here: a missing row is a degraded skin, an unactivated
+        // entry is a failed boot.
+        ctx.effect(() => {
+          try {
+            return slots.inject('settings.general.item', () => slots.register({
+              name: 'settings.general.item',
+              id: 'elwire',
+              order: 13,
+            }, ElwireRow))
+          } catch (error) {
+            console.warn(`[${ID}] could not register the settings row`, error)
+            return () => {}
+          }
+        }, `${ID}: settings row`)
       }
+
+      // 6. Hover glow. The host already defines hover feedback for roughly three
+      //    hundred selectors; mirroring them keeps this package free of build
+      //    hashes. The sheet is rebuilt when a stylesheet arrives, because the
+      //    host injects one per lazily loaded bundle.
+      ctx.effect(() => {
+        if (typeof document === 'undefined' || document.head === null) return
+        const style = document.createElement('style')
+        style.dataset.plugin = ID
+        style.dataset.pluginCss = `${ID}/hover.css`
+        document.head.appendChild(style)
+
+        let frame = 0
+        const collect = () => {
+          const raw = []
+          const visit = (rules, conditions) => {
+            for (const rule of rules) {
+              if (typeof rule.selectorText === 'string' && rule.selectorText.includes(':hover')) {
+                raw.push({ selectorText: rule.selectorText, conditions })
+              }
+              const nested = rule.cssRules
+              if (!nested) continue
+              const condition = typeof rule.conditionText === 'string' && rule.conditionText !== ''
+                ? rule.conditionText
+                : null
+              visit(nested, condition === null ? conditions : conditions.concat(condition))
+            }
+          }
+          const sheets = [...document.styleSheets, ...(document.adoptedStyleSheets ?? [])]
+          for (const sheet of sheets) {
+            if (sheet.ownerNode instanceof HTMLElement && sheet.ownerNode.dataset.plugin === ID) continue
+            try { visit(sheet.cssRules, []) } catch { /* not readable: cross-origin or not a style sheet */ }
+          }
+          return raw
+        }
+        const rebuild = () => {
+          frame = 0
+          try {
+            const css = buildHoverCss(pickHoverSelectors(collect()))
+            if (style.textContent !== css) style.textContent = css
+          } catch (error) {
+            console.warn(`[${ID}] hover scan failed`, error)
+          }
+        }
+        const schedule = () => {
+          if (frame) return
+          frame = requestAnimationFrame(rebuild)
+        }
+        const observer = new MutationObserver((records) => {
+          const added = records.some((record) => [...record.addedNodes].some((node) => node.nodeType === 1 && (node.tagName === 'STYLE' || node.querySelector?.('style') !== null)))
+          if (added) schedule()
+        })
+        observer.observe(document.head, { childList: true, subtree: true })
+        schedule()
+        return () => {
+          observer.disconnect()
+          if (frame) cancelAnimationFrame(frame)
+          style.remove()
+        }
+      }, `${ID}: hover glow`)
     }
 
     /* ──────────────────────────── local state ──────────────────────────── */
@@ -657,6 +821,9 @@ html[data-dsh-elwire] body::after {
     }
 
     // Exposed for tests and inspection only; the loader reads inject/apply.
-    return { inject: ['theme'], apply, buildTokens, CSS, PALETTE: P, STORAGE_KEY, ATTR }
+    return {
+      inject: ['theme'], apply, buildTokens, CSS, PALETTE: P, STORAGE_KEY, ATTR,
+      hover: { pickHoverSelectors, buildHoverCss, HOVER_CAP },
+    }
   },
 })

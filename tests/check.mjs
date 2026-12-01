@@ -117,4 +117,30 @@ for (const anchor of ['_brandMark', '_railMark', '_sidebarCol', '_crumbCurrent',
 assert.ok(!/font-family/iu.test(css), 'the skin must not set a font family')
 for (const name of names) assert.ok(!/^--dsh-font/iu.test(name), 'the skin must not touch --dsh-font-* tokens')
 
-console.log(`ok — ${names.length} tokens, contrast ${readable('--dsw-alias-label-primary', '--dsw-alias-bg-base').toFixed(2)}:1, stylesheet ${css.length} bytes`)
+/* Hover glow: mirror the host's hover selectors, drop page-wide ones, cap the
+   set, and never reach for !important. */
+const { pickHoverSelectors, buildHoverCss, HOVER_CAP } = api.hover
+const picked = pickHoverSelectors([
+  { selectorText: '.a:hover' },
+  { selectorText: '.b:hover, .c:hover' },
+  { selectorText: '.e' },
+  { selectorText: '*:hover' },
+  { selectorText: ':root:hover' },
+  { selectorText: 'body:hover' },
+  { selectorText: 'html:hover' },
+])
+assert.deepEqual(picked.map((entry) => entry.selector), ['.a:hover', '.b:hover', '.c:hover'])
+
+const hoverCss = buildHoverCss(picked)
+assert.ok(hoverCss.includes('html[data-dsh-elwire] .a:hover{text-shadow:var(--el-glow-strong)}'))
+assert.ok(hoverCss.includes('html[data-dsh-elwire] .a:hover :is(svg,img){filter:drop-shadow('))
+assert.ok(!hoverCss.includes('*:hover'))
+assert.ok(!/!important/u.test(hoverCss))
+
+const mediaCss = buildHoverCss([{ selector: '.m:hover', conditions: ['(hover: hover)'] }])
+assert.ok(mediaCss.startsWith('@media (hover: hover){'), mediaCss)
+
+const many = Array.from({ length: HOVER_CAP + 60 }, (_, index) => ({ selectorText: `.h${index}:hover` }))
+assert.equal(pickHoverSelectors(many).length, HOVER_CAP)
+
+console.log(`ok — ${names.length} tokens, contrast ${readable('--dsw-alias-label-primary', '--dsw-alias-bg-base').toFixed(2)}:1, stylesheet ${css.length} bytes, hover cap ${HOVER_CAP}`)
