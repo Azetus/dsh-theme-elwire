@@ -26,9 +26,12 @@ window.__ModuleLoader__.load({
         muted: '#AF875F', line: '#875F00', unlit: '#5F5F00', error: '#FF5F5F',
         ink: '#FFE76A', bloom: '#FF9900',
       },
+      // Gold runs on a different console: a warmer, slightly olive black at
+      // #1A160F (the filament-bulb cast), so its line and unlit steps are
+      // retuned against that base instead of inheriting amber's.
       gold: {
-        bg: '#191513', text: '#FFE76A', active: '#FFD75F', core: '#FFFFD7',
-        muted: '#C4A46A', line: '#8A6A00', unlit: '#625A00', error: '#FF5F5F',
+        bg: '#1A160F', text: '#FFE76A', active: '#FFD75F', core: '#FFFFD7',
+        muted: '#C6A96E', line: '#8C6A10', unlit: '#5E5410', error: '#FF5F5F',
         ink: '#FFF7C2', bloom: '#FFB300',
       },
     }
@@ -88,7 +91,7 @@ window.__ModuleLoader__.load({
         '--dsw-alias-bg-mask-2': 'rgba(0, 0, 0, 0.28)',
         '--dsw-alias-bg-mask-3': 'rgba(0, 0, 0, 0.62)',
         '--dsw-alias-bg-mask-photo': 'rgba(0, 0, 0, 0.88)',
-        '--dsw-alias-bg-mask-drop': 'rgba(25, 21, 19, 0.72)',
+        '--dsw-alias-bg-mask-drop': rgba(P.bg, 0.72),
         '--dsw-alias-bg-document-preview': shade(0.3),
         '--dsw-alias-bg-document-selection': rgba(P.active, 0.35),
         '--dsw-alias-bg-presentation-stage': '#0B0A09',
@@ -194,9 +197,9 @@ window.__ModuleLoader__.load({
         '--dsw-alias-scrollbar-hover-l2': lift(0.34),
 
         /* ── overlays: menus, tooltips, toasts, hover cards ─────────────── */
-        '--dsw-specific-menu': 'rgba(25, 21, 19, 0.94)',
-        '--dsw-menu-surface-fill': 'rgba(25, 21, 19, 0.94)',
-        '--dsw-alias-menu-group-header-fill': 'rgba(25, 21, 19, 0.96)',
+        '--dsw-specific-menu': rgba(P.bg, 0.94),
+        '--dsw-menu-surface-fill': rgba(P.bg, 0.94),
+        '--dsw-alias-menu-group-header-fill': rgba(P.bg, 0.96),
         '--dsw-specific-selector': lift(0.1),
         '--dsw-specific-tip': lift(0.08),
         '--dsw-alias-tooltip-bg': lift(0.1),
