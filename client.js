@@ -301,6 +301,38 @@ html[data-dsh-elwire] hr {
   border: 0;
   border-top: 1px solid var(--el-rule);
 }
+/* Brand mark (expanded logo row and the collapsed rail). The mark is artwork,
+   not text, so it takes a drop-shadow filter instead of a text shadow. */
+html[data-dsh-elwire] :is([class*="_brandMark"], [class*="_railMark"]) {
+  filter:
+    drop-shadow(0 0 1px #FFFFD7)
+    drop-shadow(0 0 4px rgba(255, 183, 60, 0.8))
+    drop-shadow(0 0 12px rgba(255, 153, 0, 0.45));
+}
+/* Sidebar content: a low resting glow that rises to the strong one under the
+   pointer, so panel rows, workspace rows and session rows light up in turn. */
+html[data-dsh-elwire] [class*="_sidebarCol"] {
+  text-shadow: 0 0 4px rgba(255, 153, 0, 0.32);
+}
+html[data-dsh-elwire] [class*="_sidebarCol"] :is(button, a, [role="treeitem"], [role="button"], [role="tab"]):hover,
+html[data-dsh-elwire] [class*="_sidebarCol"] :is(button, a, [role="treeitem"], [role="button"], [role="tab"]):focus-visible {
+  text-shadow: var(--el-glow-strong);
+}
+html[data-dsh-elwire] [class*="_sidebarCol"] :is(button, [role="treeitem"]):hover :is(svg, img) {
+  filter: drop-shadow(0 0 5px rgba(255, 170, 60, 0.7));
+}
+/* Session header: the current title always carries the strong glow, the View
+   tab strip rests soft, and the selected tab is the lit one. */
+html[data-dsh-elwire] [class*="_crumbCurrent"] {
+  text-shadow: var(--el-glow-strong);
+}
+html[data-dsh-elwire] [data-conversation-tabs] [role="tab"] {
+  text-shadow: var(--el-glow-soft);
+}
+html[data-dsh-elwire] [data-conversation-tabs] [role="tab"]:hover,
+html[data-dsh-elwire] [data-conversation-tabs] [role="tab"][aria-selected="true"] {
+  text-shadow: var(--el-glow-strong);
+}
 /* Syntax highlighting ships its own palette outside the --dsw-* namespace, so
    the amber ladder is restated here. Specificity beats the host's
    body[data-ds-dark-theme] block; the values in a block's inline style still

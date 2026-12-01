@@ -80,16 +80,38 @@ for (const fg of ['--dsw-alias-label-primary', '--dsw-alias-label-secondary']) {
 const css = api.CSS
 assert.ok(css.includes('html[data-dsh-elwire]'), 'stylesheet must be scoped by the root attribute')
 assert.equal((css.match(/\{/gu) ?? []).length, (css.match(/\}/gu) ?? []).length, 'unbalanced braces')
-for (const rule of css.split('\n')) {
-  const line = rule.trim()
-  if (!line.startsWith('html[data-dsh-elwire]')) continue
+/* Split a selector list on top-level commas only: `:is(a, b)` must stay one
+   selector, or a scoped rule would look unscoped. */
+const splitSelectors = (text) => {
+  const parts = []
+  let current = ''
+  let depth = 0
+  for (const char of text) {
+    if (char === '(' || char === '[') depth += 1
+    else if (char === ')' || char === ']') depth -= 1
+    if (char === ',' && depth === 0) {
+      parts.push(current.trim())
+      current = ''
+    } else {
+      current += char
+    }
+  }
+  if (current.trim()) parts.push(current.trim())
+  return parts
 }
+
 const unscoped = css
   .split('}')
   .map((block) => block.split('{')[0].trim())
   .filter((selector) => selector && !selector.startsWith('@media') && !selector.startsWith('/*'))
-  .filter((selector) => !selector.split(',').every((part) => part.trim().startsWith('html[data-dsh-elwire]')))
+  .filter((selector) => !splitSelectors(selector).every((part) => part.startsWith('html[data-dsh-elwire]')))
 assert.deepEqual(unscoped, [], `unscoped selectors: ${unscoped.join(' | ')}`)
+
+/* The four decoration targets are host markup anchors; keep them pinned so a
+   future edit cannot silently drop one of them. */
+for (const anchor of ['_brandMark', '_railMark', '_sidebarCol', '_crumbCurrent', 'data-conversation-tabs', '[role="tab"]']) {
+  assert.ok(css.includes(anchor), `stylesheet lost the ${anchor} anchor`)
+}
 
 /* Fonts are explicitly out of scope for this skin. */
 assert.ok(!/font-family/iu.test(css), 'the skin must not set a font family')
