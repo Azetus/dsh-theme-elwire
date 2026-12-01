@@ -43,6 +43,7 @@
 | `--el-rule` | 同 `--el-line` | `hr` 与分隔线 |
 | `--el-glow-soft` | 外晕 3 px / 22% | 正文继承的弱辉光、未选中的 Tab |
 | `--el-glow-strong` | 奶油白 1 px，外晕 3 px / 90%、9 px / 45%、20 px / 22% | 代码、标题、会话标题、悬停、选中的 Tab |
+| `--el-glow-flood` | 奶油白 1 px，外晕 3 px / 95%、8 px / 65%、20 px / 32% | 「全局强辉光」开关打开后的整站文字 |
 | `--dsw-focus-ring-color` | 同 `--el-active` | 键盘焦点环（宿主 `focus.css` 读取） |
 
 参考样本页里的三档辉光类名 `.el-glow-none` / `.el-glow-soft` / `.el-glow-strong`，以及 `.el-rule`、`.el-lamp`，是那个页面自身的类；插件里没有同名类，改用上面这些变量实现同样的层次。

@@ -122,6 +122,12 @@ const unscoped = css
   .filter((selector) => !splitSelectors(selector).every((part) => part.startsWith('html[data-dsh-elwire]')))
 assert.deepEqual(unscoped, [], `unscoped selectors: ${unscoped.join(' | ')}`)
 
+/* The opt-in global glow is its own variable and its own root attribute. */
+assert.ok(tokens['--el-glow-flood'], 'the flood glow must be a token')
+assert.equal(typeof api.FLOOD_ATTR, 'string')
+assert.ok(css.includes(`[${api.FLOOD_ATTR}]`), 'the stylesheet must key the flood on its attribute')
+assert.ok(css.includes('var(--el-glow-flood)'), 'the flood rule must use its own glow')
+
 /* The four decoration targets are host markup anchors; keep them pinned so a
    future edit cannot silently drop one of them. */
 for (const anchor of ['_brandMark', '_railMark', '_sidebarCol', '_crumbCurrent', 'data-conversation-tabs', '[role="tab"]']) {
@@ -147,7 +153,7 @@ const picked = pickHoverSelectors([
 assert.deepEqual(picked.map((entry) => entry.selector), ['.a:hover', '.b:hover', '.c:hover'])
 
 const hoverCss = buildHoverCss(picked)
-assert.ok(hoverCss.includes('html[data-dsh-elwire] .a:hover{text-shadow:var(--el-glow-strong)}'))
+assert.ok(hoverCss.includes('html[data-dsh-elwire] .a:hover{text-shadow:var(--el-glow-max)}'))
 assert.ok(hoverCss.includes('html[data-dsh-elwire] .a:hover :is(svg,img){filter:drop-shadow('))
 assert.ok(!hoverCss.includes('*:hover'))
 assert.ok(!/!important/u.test(hoverCss))

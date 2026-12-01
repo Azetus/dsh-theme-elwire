@@ -12,6 +12,10 @@ window.__ModuleLoader__.load({
     const ATTR = 'data-dsh-elwire'
     /** Durable on/off choice; the plugin owns it, the host settings do not. */
     const STORAGE_KEY = 'dsh-theme-elwire:enabled'
+    /** Secondary preference: flood every text run with the strong glow. */
+    const FLOOD_KEY = 'dsh-theme-elwire:flood'
+    /** Root attribute that opts the document into the global glow. */
+    const FLOOD_ATTR = 'data-dsh-elwire-flood'
 
     /* ────────────────────────────── palette ────────────────────────────── */
 
@@ -283,6 +287,9 @@ window.__ModuleLoader__.load({
         '--el-rule': P.line,
         '--el-glow-soft': `0 0 3px ${rgba(P.bloom, 0.22)}`,
         '--el-glow-strong': `0 0 1px ${P.core}, 0 0 3px ${rgba(P.bloom, 0.9)}, 0 0 9px ${rgba(P.bloom, 0.45)}, 0 0 20px ${rgba(P.bloom, 0.22)}`,
+        // The reference page's strongest layer, kept separate so the opt-in
+        // flood can be tuned without retuning the selective strong glow.
+        '--el-glow-flood': `0 0 1px ${P.core}, 0 0 3px ${rgba(P.bloom, 0.95)}, 0 0 8px ${rgba(P.bloom, 0.65)}, 0 0 20px ${rgba(P.bloom, 0.32)}`,
         '--dsw-focus-ring-color': P.active,
       }
 
@@ -315,6 +322,7 @@ window.__ModuleLoader__.load({
         `--el-rule: ${P.line}`,
         `--el-glow-soft: 0 0 3px ${rgba(P.bloom, 0.22)}`,
         `--el-glow-strong: 0 0 1px ${P.core}, 0 0 3px ${rgba(P.bloom, 0.9)}, 0 0 9px ${rgba(P.bloom, 0.45)}, 0 0 20px ${rgba(P.bloom, 0.22)}`,
+        `--el-glow-flood: 0 0 1px ${P.core}, 0 0 3px ${rgba(P.bloom, 0.95)}, 0 0 8px ${rgba(P.bloom, 0.65)}, 0 0 20px ${rgba(P.bloom, 0.32)}`,
         `--dsw-focus-ring-color: ${P.active}`,
       ].join('; ')
     }
@@ -332,6 +340,22 @@ html[data-dsh-elwire] body {
   background-color: var(--el-bg);
   text-shadow: var(--el-glow-soft);
   caret-color: var(--el-core);
+  /* The strongest glow the current settings allow: the selective strong layer
+     normally, the flood layer while the global switch is on. Declared on body
+     so its var() resolves against the palette written inline there. The two
+     rest levels exist because the sidebar and the tab strip carry their own
+     resting glow, which would otherwise ignore the flood. */
+  --el-glow-max: var(--el-glow-strong);
+  --el-glow-rest: var(--el-glow-soft);
+  --el-glow-rest-sidebar: 0 0 4px color-mix(in srgb, var(--el-bloom) 32%, transparent);
+}
+/* Global flood (opt-in, off by default): the reference page's strongest layer
+   on every text run, added by the row's second switch. */
+html[data-dsh-elwire][data-dsh-elwire-flood] body {
+  text-shadow: var(--el-glow-flood);
+  --el-glow-max: var(--el-glow-flood);
+  --el-glow-rest: var(--el-glow-flood);
+  --el-glow-rest-sidebar: var(--el-glow-flood);
 }
 html[data-dsh-elwire] [data-windows-titlebar] {
   box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--el-text) 18%, transparent);
@@ -348,7 +372,7 @@ html[data-dsh-elwire] pre,
 html[data-dsh-elwire] code,
 html[data-dsh-elwire] kbd,
 html[data-dsh-elwire] samp {
-  text-shadow: var(--el-glow-strong);
+  text-shadow: var(--el-glow-max);
 }
 html[data-dsh-elwire] h1,
 html[data-dsh-elwire] h2,
@@ -373,11 +397,11 @@ html[data-dsh-elwire] :is([class*="_brandMark"], [class*="_railMark"]) {
 /* Sidebar content: a low resting glow that rises to the strong one under the
    pointer, so panel rows, workspace rows and session rows light up in turn. */
 html[data-dsh-elwire] [class*="_sidebarCol"] {
-  text-shadow: 0 0 4px color-mix(in srgb, var(--el-bloom) 32%, transparent);
+  text-shadow: var(--el-glow-rest-sidebar);
 }
 html[data-dsh-elwire] [class*="_sidebarCol"] :is(button, a, [role="treeitem"], [role="button"], [role="tab"]):hover,
 html[data-dsh-elwire] [class*="_sidebarCol"] :is(button, a, [role="treeitem"], [role="button"], [role="tab"]):focus-visible {
-  text-shadow: var(--el-glow-strong);
+  text-shadow: var(--el-glow-max);
 }
 html[data-dsh-elwire] [class*="_sidebarCol"] :is(button, [role="treeitem"]):hover :is(svg, img) {
   filter: drop-shadow(0 0 5px color-mix(in srgb, var(--el-bloom) 70%, transparent));
@@ -385,14 +409,14 @@ html[data-dsh-elwire] [class*="_sidebarCol"] :is(button, [role="treeitem"]):hove
 /* Session header: the current title always carries the strong glow, the View
    tab strip rests soft, and the selected tab is the lit one. */
 html[data-dsh-elwire] [class*="_crumbCurrent"] {
-  text-shadow: var(--el-glow-strong);
+  text-shadow: var(--el-glow-max);
 }
 html[data-dsh-elwire] [data-conversation-tabs] [role="tab"] {
-  text-shadow: var(--el-glow-soft);
+  text-shadow: var(--el-glow-rest);
 }
 html[data-dsh-elwire] [data-conversation-tabs] [role="tab"]:hover,
 html[data-dsh-elwire] [data-conversation-tabs] [role="tab"][aria-selected="true"] {
-  text-shadow: var(--el-glow-strong);
+  text-shadow: var(--el-glow-max);
 }
 /* Syntax highlighting ships its own palette outside the --dsw-* namespace, so
    the amber ladder is restated here. Specificity beats the host's
@@ -437,6 +461,7 @@ html[data-dsh-elwire] body::after {
       'palette.label': '配色',
       'palette.amber': '琥珀橙',
       'palette.gold': '金黄',
+      flood: '全局强辉光',
     }
     const EN = {
       title: 'EL wire theme',
@@ -446,6 +471,7 @@ html[data-dsh-elwire] body::after {
       'palette.label': 'Palette',
       'palette.amber': 'Amber',
       'palette.gold': 'Gold',
+      flood: 'Global strong glow',
     }
 
     const readDict = (locale) => {
@@ -538,7 +564,7 @@ html[data-dsh-elwire] body::after {
         const key = conditions.join(' and ')
         let lines = groups.get(key)
         if (!lines) { lines = []; groups.set(key, lines) }
-        lines.push(`html[data-dsh-elwire] ${selector}{text-shadow:var(--el-glow-strong)}`)
+        lines.push(`html[data-dsh-elwire] ${selector}{text-shadow:var(--el-glow-max)}`)
         lines.push(`html[data-dsh-elwire] ${selector} :is(svg,img){filter:drop-shadow(0 0 5px color-mix(in srgb, var(--el-bloom) 70%, transparent))}`)
       }
       let css = ''
@@ -561,6 +587,7 @@ html[data-dsh-elwire] body::after {
 
       let enabled = readEnabled()
       let palette = readPalette()
+      let flood = readFlood()
       /** Disposer of the live token-override layer, if any. */
       let layerDispose = null
       /** True while a layer registration is in flight, to absorb the echo. */
@@ -571,10 +598,10 @@ html[data-dsh-elwire] body::after {
 
       const listeners = new Set()
       // One stable snapshot object: useSyncExternalStore re-renders by identity,
-      // and the row reads both controls from the same value.
-      let snapshot = { enabled, palette }
+      // and the row reads every control from the same value.
+      let snapshot = { enabled, palette, flood }
       const notify = () => {
-        snapshot = { enabled, palette }
+        snapshot = { enabled, palette, flood }
         for (const listener of [...listeners]) {
           try { listener() } catch { /* one broken subscriber must not stop the rest */ }
         }
@@ -598,6 +625,14 @@ html[data-dsh-elwire] body::after {
           palette = next
           writePalette(next)
           refreshLayer()
+          notify()
+        },
+        setFlood(next) {
+          const value = Boolean(next)
+          if (value === flood) return
+          flood = value
+          writeFlood(value)
+          applyState()
           notify()
         },
       }
@@ -667,9 +702,12 @@ html[data-dsh-elwire] body::after {
           const root = document.documentElement
           if (enabled) {
             root.setAttribute(ATTR, '')
+            if (flood) root.setAttribute(FLOOD_ATTR, '')
+            else root.removeAttribute(FLOOD_ATTR)
             ensureLayer()
           } else {
             root.removeAttribute(ATTR)
+            root.removeAttribute(FLOOD_ATTR)
             dropLayer()
           }
           syncBodyScheme()
@@ -682,10 +720,13 @@ html[data-dsh-elwire] body::after {
       ctx.effect(() => {
         const root = document.documentElement
         const previousAttr = root.getAttribute(ATTR)
+        const previousFlood = root.getAttribute(FLOOD_ATTR)
         applyState()
         return () => {
           if (previousAttr === null) root.removeAttribute(ATTR)
           else root.setAttribute(ATTR, previousAttr)
+          if (previousFlood === null) root.removeAttribute(FLOOD_ATTR)
+          else root.setAttribute(FLOOD_ATTR, previousFlood)
           dropLayer()
           if (forcedDark) {
             if (!resolvedDark()) document.body?.removeAttribute('data-ds-dark-theme')
@@ -740,6 +781,55 @@ html[data-dsh-elwire] body::after {
         const localeRevision = locale && typeof locale.getSnapshot === 'function'
           ? () => { try { return locale.getSnapshot().revision } catch { return 0 } }
           : () => 0
+
+        /**
+         * One local switch control. The host's primitives are off-limits to
+         * plugins, so the markup and behaviour are copied from them: a button
+         * with role="switch" and aria-checked. Geometry is flex-based, so the
+         * knob is centred by layout instead of hand-tuned offsets.
+         * @param {{ checked: boolean, label: string, onChange: () => void, small?: boolean }} props
+         * @returns the switch element.
+         */
+        function Switch({ checked, label, onChange, small = false }) {
+          const width = small ? 32 : 40
+          const height = small ? 18 : 22
+          const knob = small ? 12 : 16
+          const travel = width - knob - 6
+          return h('button', {
+            type: 'button',
+            role: 'switch',
+            'aria-checked': checked,
+            'aria-label': label,
+            title: label,
+            onClick: onChange,
+            style: {
+              display: 'inline-flex',
+              alignItems: 'center',
+              boxSizing: 'border-box',
+              width: `${width}px`,
+              height: `${height}px`,
+              padding: '2px',
+              flex: 'none',
+              borderRadius: '999px',
+              border: '1px solid var(--dsw-alias-border-l3)',
+              background: checked ? 'var(--dsw-alias-brand-primary)' : 'var(--dsw-alias-bg-layer-2)',
+              cursor: 'pointer',
+              transition: 'background-color 120ms linear',
+            },
+          },
+          h('span', {
+            'aria-hidden': true,
+            style: {
+              width: `${knob}px`,
+              height: `${knob}px`,
+              flex: 'none',
+              borderRadius: '999px',
+              background: checked ? 'var(--dsw-alias-label-on-color)' : 'var(--dsw-alias-label-tertiary)',
+              transform: checked ? `translateX(${travel}px)` : 'none',
+              transition: 'transform 120ms linear, background-color 120ms linear',
+            },
+          }))
+        }
 
         function ElwireRow() {
           const state = React.useSyncExternalStore(rowStore.subscribe, rowStore.get, rowStore.get)
@@ -831,40 +921,24 @@ html[data-dsh-elwire] body::after {
                 },
               }),
               t(`palette.${id}`))
-            }))),
-          h('button', {
-            type: 'button',
-            role: 'switch',
-            'aria-checked': on,
-            'aria-label': label,
-            title: on ? t('on') : t('off'),
-            onClick: () => rowStore.setEnabled(!on),
-            style: {
-              flex: 'none',
-              position: 'relative',
-              width: '40px',
-              height: '22px',
-              padding: 0,
-              borderRadius: '3px',
-              border: '1px solid var(--dsw-alias-border-l3)',
-              background: on ? 'var(--dsw-alias-brand-primary)' : 'var(--dsw-alias-bg-layer-2)',
-              cursor: 'pointer',
-              transition: 'background-color 120ms linear',
+            })),
+            h('div', {
+              style: { display: 'inline-flex', alignItems: 'center', gap: '8px', marginTop: '10px' },
             },
-          },
-          h('span', {
-            'aria-hidden': true,
-            style: {
-              position: 'absolute',
-              top: '2px',
-              left: on ? '20px' : '2px',
-              width: '16px',
-              height: '16px',
-              borderRadius: '1px',
-              background: on ? 'var(--dsw-alias-label-on-color)' : 'var(--dsw-alias-label-tertiary)',
-              transition: 'left 120ms linear',
-            },
-          })))
+            h(Switch, {
+              checked: state.flood,
+              small: true,
+              label: t('flood'),
+              onChange: () => rowStore.setFlood(!state.flood),
+            }),
+            h('span', {
+              style: { fontSize: '12px', lineHeight: '18px', color: 'var(--dsw-alias-label-secondary)' },
+            }, t('flood')))),
+          h(Switch, {
+            checked: on,
+            label,
+            onChange: () => rowStore.setEnabled(!on),
+          }))
         }
 
         // A duplicate registration would throw out of apply, so the failure is
@@ -973,10 +1047,18 @@ html[data-dsh-elwire] body::after {
       try { localStorage.setItem(PALETTE_KEY, value) } catch { /* storage may be blocked */ }
     }
 
+    const readFlood = () => {
+      try { return localStorage.getItem(FLOOD_KEY) === '1' } catch { return false }
+    }
+
+    const writeFlood = (value) => {
+      try { localStorage.setItem(FLOOD_KEY, value ? '1' : '0') } catch { /* storage may be blocked */ }
+    }
+
     // Exposed for tests and inspection only; the loader reads inject/apply.
     return {
       inject: ['theme'], apply, buildTokens, CSS, PALETTES, PALETTE_IDS, DEFAULT_PALETTE,
-      STORAGE_KEY, PALETTE_KEY, ATTR,
+      STORAGE_KEY, PALETTE_KEY, FLOOD_KEY, ATTR, FLOOD_ATTR,
       hover: { pickHoverSelectors, buildHoverCss, HOVER_CAP },
     }
   },
