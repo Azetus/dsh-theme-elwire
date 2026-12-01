@@ -1,0 +1,630 @@
+window.__ModuleLoader__.load({
+  id: 'dsh-theme-elwire',
+  factory(require) {
+    const React = require('react')
+    const h = React.createElement
+
+    /** Package id: names the override layer and the owned <style> element. */
+    const ID = 'dsh-theme-elwire'
+    /** Locale namespace for the settings row. */
+    const NS = 'elwire'
+    /** Root attribute that scopes every rule of this skin. */
+    const ATTR = 'data-dsh-elwire'
+    /** Durable on/off choice; the plugin owns it, the host settings do not. */
+    const STORAGE_KEY = 'dsh-theme-elwire:enabled'
+
+    /* ────────────────────────────── palette ────────────────────────────── */
+
+    // The reference palette: a warm black console lit by amber electroluminescent
+    // wire, with cream cores and a single coral fault colour.
+    const P = {
+      bg: '#191513', text: '#FFAF5F', active: '#FFD75F', core: '#FFFFD7',
+      muted: '#AF875F', line: '#875F00', unlit: '#5F5F00', error: '#FF5F5F',
+      ink: '#FFE76A', bloom: '#FF9900',
+    }
+
+    const parseHex = (value) => {
+      const n = parseInt(value.slice(1), 16)
+      return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+    }
+    const toHex = (rgb) => '#' + rgb
+      .map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0'))
+      .join('')
+      .toUpperCase()
+    /** Mix two hex colours; t = 0 keeps a, t = 1 gives b. */
+    const mix = (a, b, t) => {
+      const A = parseHex(a)
+      const B = parseHex(b)
+      return toHex(A.map((v, i) => v + (B[i] - v) * t))
+    }
+    const rgba = (hex, alpha) => {
+      const [r, g, b] = parseHex(hex)
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`
+    }
+
+    /**
+     * Build the full `--dsw-*` token map for this skin.
+     *
+     * Every value is a literal colour (or a shadow list), never `var(--el-*)`:
+     * the theme service writes these as inline custom properties on <body>, and
+     * literals keep each token readable on its own in DevTools. The skin is
+     * always dark, so the light and dark members of every pair are identical —
+     * switching the host appearance never repaints into a half-themed state.
+     * @returns {Record<string, { light: string, dark: string }>}
+     */
+    function buildTokens() {
+      const lift = (t) => mix(P.bg, P.text, t)
+      const shade = (t) => mix(P.bg, '#000000', t)
+      const flat = {
+        /* ── surfaces ───────────────────────────────────────────────────── */
+        '--dsw-alias-bg-base': P.bg,
+        '--dsw-alias-bg-layer-1': lift(0.06),
+        '--dsw-alias-bg-layer-2': shade(0.3),
+        '--dsw-alias-bg-layer-3': lift(0.1),
+        '--dsw-alias-bg-overlay': lift(0.08),
+        '--dsw-alias-bg-module-platform': lift(0.04),
+        '--dsw-alias-bg-multi-select': lift(0.1),
+        '--dsw-alias-bg-skeleton': rgba(P.text, 0.06),
+        '--dsw-alias-bg-mask-1': 'rgba(0, 0, 0, 0.55)',
+        '--dsw-alias-bg-mask-2': 'rgba(0, 0, 0, 0.28)',
+        '--dsw-alias-bg-mask-3': 'rgba(0, 0, 0, 0.62)',
+        '--dsw-alias-bg-mask-photo': 'rgba(0, 0, 0, 0.88)',
+        '--dsw-alias-bg-mask-drop': 'rgba(25, 21, 19, 0.72)',
+        '--dsw-alias-bg-document-preview': shade(0.3),
+        '--dsw-alias-bg-document-selection': rgba(P.active, 0.35),
+        '--dsw-alias-bg-presentation-stage': '#0B0A09',
+        '--dsw-alias-card-fill': lift(0.06),
+        '--dsw-alias-card-fill-hover': lift(0.1),
+        '--dsw-alias-card-tile-fill': rgba(P.active, 0.05),
+        '--dsw-alias-settings-card-fill': lift(0.06),
+        '--dsw-alias-settings-card-stroke': rgba(P.text, 0.3),
+        '--dsw-alias-appearance-selected-fill': lift(0.1),
+        '--dsw-alias-appearance-selected-border': P.active,
+
+        /* ── text ───────────────────────────────────────────────────────── */
+        '--dsw-alias-label-primary': P.text,
+        '--dsw-alias-label-primary-dimmed': mix(P.text, P.bg, 0.25),
+        '--dsw-alias-label-secondary': P.muted,
+        '--dsw-alias-label-tertiary': mix(P.muted, P.bg, 0.35),
+        '--dsw-alias-label-caption': mix(P.muted, P.bg, 0.45),
+        '--dsw-alias-label-dimmed': mix(P.muted, P.bg, 0.55),
+        '--dsw-alias-label-on-color': P.bg,
+        '--dsw-alias-label-primary-inverted': P.bg,
+        '--dsw-alias-label-primary-foreground': P.bg,
+        '--dsw-alias-label-primary-bluish': P.active,
+        '--dsw-alias-label-shimmer': rgba(P.core, 0.25),
+        '--dsw-alias-label-document-preview': P.muted,
+        '--dsw-alias-label-deep-diving': P.active,
+        '--dsw-alias-label-deep-diving-shimmer': rgba(P.core, 0.4),
+
+        /* ── borders ────────────────────────────────────────────────────── */
+        '--dsw-alias-border-l1': rgba(P.text, 0.14),
+        '--dsw-alias-border-l2': rgba(P.text, 0.22),
+        '--dsw-alias-border-l2-darkmode-thin': rgba(P.text, 0.14),
+        '--dsw-alias-border-l3': rgba(P.text, 0.3),
+        '--dsw-alias-border-l4': rgba(P.text, 0.42),
+        '--dsw-alias-border-inverted': rgba(P.core, 0.06),
+        '--dsw-alias-border-inverted2': rgba(P.core, 0.1),
+        '--dsw-alias-border-selected': P.active,
+
+        /* ── brand, links, icons ────────────────────────────────────────── */
+        '--dsw-alias-brand-primary': P.active,
+        '--dsw-alias-brand-text': P.active,
+        '--dsw-alias-brand-primary-invert': P.bg,
+        '--dsw-alias-brand-primary-new-colorprimary-new-color': P.active,
+        '--dsw-alias-link': P.active,
+        '--dsw-alias-menu-icon': P.muted,
+
+        /* ── buttons ────────────────────────────────────────────────────── */
+        '--dsw-alias-button-primary-fill': P.active,
+        '--dsw-alias-button-primary-hover': P.ink,
+        '--dsw-alias-button-primary-dimmed': rgba(P.active, 0.35),
+        '--dsw-alias-button-contrast-fill': P.active,
+        '--dsw-alias-button-elevated-fill': lift(0.1),
+        '--dsw-alias-button-floating-fill': lift(0.08),
+        '--dsw-alias-button-floating-hover': lift(0.1),
+        '--dsw-alias-button-ghost-active-fill': lift(0.1),
+        '--dsw-alias-button-ghost-active-border': P.line,
+        '--dsw-alias-button-ghost-active-hover': lift(0.16),
+        '--dsw-alias-button-info-fill': P.bloom,
+        '--dsw-alias-button-info-hover': P.text,
+        '--dsw-alias-button-tool-bar-fill': rgba(P.text, 0.18),
+        '--dsw-alias-button-tool-bar-fill-invisible': rgba(P.text, 0.08),
+        '--dsw-alias-button-tool-bar-hover': rgba(P.text, 0.26),
+
+        /* ── interaction ────────────────────────────────────────────────── */
+        '--dsw-alias-interactive-bg-hover': rgba(P.text, 0.08),
+        '--dsw-alias-interactive-bg-hover-solid': lift(0.06),
+        '--dsw-alias-interactive-bg-active': rgba(P.active, 0.16),
+        '--dsw-alias-interactive-bg-hover-accent': rgba(P.active, 0.2),
+        '--dsw-alias-interactive-bg-hover-danger': rgba(P.error, 0.14),
+
+        /* ── semantic states ────────────────────────────────────────────── */
+        // Lit amber means "done / healthy", bloom means "attention", coral means
+        // "fault" — the same vocabulary the reference specimen page uses.
+        '--dsw-alias-state-error-primary': P.error,
+        '--dsw-alias-state-error-secondary': mix(P.error, '#FFFFFF', 0.3),
+        '--dsw-alias-state-success-primary': P.active,
+        '--dsw-alias-state-success-secondary': P.ink,
+        '--dsw-alias-state-success-tertiary': rgba(P.active, 0.18),
+        '--dsw-alias-state-warn-primary': P.bloom,
+        '--dsw-alias-state-warn-secondary': P.text,
+        '--dsw-alias-state-warn-label': P.text,
+        '--dsw-alias-state-warn-tertiary': rgba(P.bloom, 0.18),
+        '--dsw-alias-state-idle-primary': P.unlit,
+        '--dsw-alias-state-done-primary': P.core,
+        '--dsw-alias-state-business-primary': P.active,
+        '--dsw-alias-state-business-tertiary': rgba(P.active, 0.16),
+
+        /* ── markdown ───────────────────────────────────────────────────── */
+        '--dsw-alias-markdown-code-block': shade(0.3),
+        '--dsw-alias-markdown-code-block-banner': lift(0.06),
+        '--dsw-alias-markdown-inline-code': lift(0.1),
+        '--dsw-alias-markdown-code-segment-selected': lift(0.1),
+        '--dsw-alias-markdown-code-segment-unselected': lift(0.06),
+        '--dsw-alias-markdown-citation': lift(0.1),
+        '--dsw-alias-markdown-tag': lift(0.1),
+        '--dsw-alias-markdown-placeholder': lift(0.06),
+        '--dsw-alias-turn-trigger-bg': rgba(P.text, 0.06),
+        '--dsw-alias-turn-trigger-bg-hover': rgba(P.text, 0.1),
+
+        /* ── scrollbars ─────────────────────────────────────────────────── */
+        '--dsw-alias-scrollbar-bg-l1': lift(0.1),
+        '--dsw-alias-scrollbar-bg-l2': lift(0.16),
+        '--dsw-alias-scrollbar-hover-l1': lift(0.28),
+        '--dsw-alias-scrollbar-hover-l2': lift(0.34),
+
+        /* ── overlays: menus, tooltips, toasts, hover cards ─────────────── */
+        '--dsw-specific-menu': 'rgba(25, 21, 19, 0.94)',
+        '--dsw-menu-surface-fill': 'rgba(25, 21, 19, 0.94)',
+        '--dsw-alias-menu-group-header-fill': 'rgba(25, 21, 19, 0.96)',
+        '--dsw-specific-selector': lift(0.1),
+        '--dsw-specific-tip': lift(0.08),
+        '--dsw-alias-tooltip-bg': lift(0.1),
+        '--dsw-alias-tooltip-label': P.core,
+        '--dsw-alias-tooltip-key-bg': lift(0.2),
+        '--dsw-alias-toast-bg': lift(0.1),
+        '--dsw-alias-toast-label': P.core,
+        '--dsw-alias-toast-action': P.active,
+        '--dsw-alias-hovercard-bg': lift(0.08),
+        '--dsw-alias-hovercard-label-primary': P.core,
+        '--dsw-alias-hovercard-label-secondary': P.muted,
+        '--dsw-alias-hovercard-label-tertiary': mix(P.muted, P.bg, 0.35),
+        '--dsw-alias-hovercard-state-done': P.core,
+        '--dsw-alias-hovercard-state-error': P.error,
+
+        /* ── sidebar, composer, misc surfaces ───────────────────────────── */
+        '--dsw-specific-sidebar-fill': shade(0.3),
+        '--dsw-specific-sidebar-nav-item-active': lift(0.1),
+        '--dsw-specific-sidebar-nav-item-active-accent': rgba(P.active, 0.18),
+        '--dsw-specific-sidebar-right-flash': P.active,
+        '--dsw-specific-input-major': lift(0.06),
+        '--dsw-specific-bubble': lift(0.05),
+        '--dsw-specific-bubble-highlight': lift(0.1),
+        '--dsw-specific-guide-hero': shade(0.3),
+        '--dsw-specific-login-input': lift(0.06),
+        '--dsw-specific-file-upload-track': rgba(P.text, 0.1),
+        '--dsw-alias-switch-thumb': P.active,
+
+        /* ── JSON tree, charts, trajectory ──────────────────────────────── */
+        '--dsw-alias-json-tree-hover': rgba(P.active, 0.06),
+        '--dsw-alias-json-tree-icon': P.muted,
+        '--dsw-alias-json-tree-keyword': P.bloom,
+        '--dsw-alias-json-tree-number': P.ink,
+        '--dsw-alias-json-tree-property': P.active,
+        '--dsw-alias-json-tree-punctuation': P.muted,
+        '--dsw-alias-json-tree-string': P.core,
+        '--dsw-alias-chart-messages': P.active,
+        '--dsw-alias-chart-system': P.muted,
+        '--dsw-alias-chart-tools': P.bloom,
+        '--dsw-alias-trajectory-accent': P.active,
+
+        /* ── diffs: amber-lit additions, coral-lit deletions ────────────── */
+        '--dsw-alias-code-diff-added': rgba(P.ink, 0.12),
+        '--dsw-alias-code-diff-deleted': rgba(P.error, 0.14),
+        '--dsw-alias-file-diff-added-bg': mix(P.bg, P.ink, 0.1),
+        '--dsw-alias-file-diff-added-gutter': mix(P.bg, P.ink, 0.06),
+        '--dsw-alias-file-diff-added-marker': P.ink,
+        '--dsw-alias-file-diff-deleted-bg': mix(P.bg, P.error, 0.12),
+        '--dsw-alias-file-diff-deleted-gutter': mix(P.bg, P.error, 0.07),
+        '--dsw-alias-file-diff-deleted-marker': P.error,
+
+        /* ── geometry and elevation ─────────────────────────────────────── */
+        // Hard corners read as a panel cut from a console; the elevation scale
+        // becomes an amber halo instead of a drop shadow.
+        '--dsw-radius-xs': '2px',
+        '--dsw-radius-sm': '2px',
+        '--dsw-radius-md': '2px',
+        '--dsw-radius-lg': '2px',
+        '--dsw-radius-xl': '2px',
+        '--dsw-radius-panel': '4px',
+        '--dsw-elevation-stroke-color': rgba(P.text, 0.22),
+        '--dsw-elevation-panel': `0 0 0 1px ${rgba(P.text, 0.12)}, 0 0 16px ${rgba(P.bloom, 0.1)}`,
+        '--dsw-elevation-prominent': `0 0 0 1px ${rgba(P.text, 0.18)}, 0 0 24px ${rgba(P.bloom, 0.16)}`,
+        '--dsw-elevation-soft': `0 0 12px ${rgba(P.bloom, 0.1)}`,
+      }
+
+      const tokens = {}
+      for (const [name, value] of Object.entries(flat)) tokens[name] = { light: value, dark: value }
+      return tokens
+    }
+
+    /* ───────────────────────────── stylesheet ──────────────────────────── */
+
+    // Everything here is scoped to the root attribute the plugin owns, so the
+    // sheet is inert (and harmless) while the theme is disabled, and the host
+    // palette returns untouched.
+    const CSS = `
+html[data-dsh-elwire] {
+  color-scheme: dark !important;
+  background-color: #191513;
+  --el-core: #FFFFD7;
+  --el-ink: #FFE76A;
+  --el-bloom: #FF9900;
+  --el-amber: #FFAF5F;
+  --el-rule: #875F00;
+  --el-glow-soft: 0 0 3px rgba(255, 153, 0, 0.22);
+  --el-glow-strong: 0 0 1px #FFFFD7, 0 0 3px rgba(255, 153, 0, 0.9), 0 0 9px rgba(255, 153, 0, 0.45), 0 0 20px rgba(255, 153, 0, 0.22);
+  --dsw-focus-ring-color: #FFD75F;
+}
+html[data-dsh-elwire] body {
+  background-color: #191513;
+  text-shadow: var(--el-glow-soft);
+  caret-color: var(--el-core);
+}
+html[data-dsh-elwire] [data-windows-titlebar] {
+  box-shadow: inset 0 -1px 0 rgba(255, 175, 95, 0.18);
+}
+html[data-dsh-elwire] ::selection {
+  background: rgba(255, 215, 95, 0.28);
+  color: var(--el-core);
+  text-shadow: none;
+}
+html[data-dsh-elwire] :focus-visible {
+  outline-color: #FFD75F;
+}
+html[data-dsh-elwire] pre,
+html[data-dsh-elwire] code,
+html[data-dsh-elwire] kbd,
+html[data-dsh-elwire] samp {
+  text-shadow: var(--el-glow-strong);
+}
+html[data-dsh-elwire] h1,
+html[data-dsh-elwire] h2,
+html[data-dsh-elwire] h3,
+html[data-dsh-elwire] h4,
+html[data-dsh-elwire] h5,
+html[data-dsh-elwire] h6 {
+  text-shadow: 0 0 1px #FFFFD7, 0 0 4px rgba(255, 153, 0, 0.55), 0 0 14px rgba(255, 153, 0, 0.25);
+}
+html[data-dsh-elwire] hr {
+  border: 0;
+  border-top: 1px solid var(--el-rule);
+}
+/* Syntax highlighting ships its own palette outside the --dsw-* namespace, so
+   the amber ladder is restated here. Specificity beats the host's
+   body[data-ds-dark-theme] block; the values in a block's inline style still
+   read these variables at paint time. */
+html[data-dsh-elwire] body {
+  --shiki-foreground: #FFAF5F;
+  --shiki-token-constant: #FFE76A;
+  --shiki-token-string: #FFAF5F;
+  --shiki-token-comment: #8A6B47;
+  --shiki-token-keyword: #FFD75F;
+  --shiki-token-parameter: #FF9900;
+  --shiki-token-function: #FFFFD7;
+  --shiki-token-string-expression: #FFC98A;
+  --shiki-token-punctuation: #AF875F;
+  --shiki-token-link: #FFD75F;
+}
+/* One static scanline + vignette pass: decoration only, never interactive. */
+html[data-dsh-elwire] body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 92% at 50% 42%, rgba(0, 0, 0, 0) 52%, rgba(0, 0, 0, 0.42) 100%),
+    repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.3) 0, rgba(0, 0, 0, 0.3) 1px, rgba(0, 0, 0, 0) 1px, rgba(0, 0, 0, 0) 3px);
+  opacity: 0.55;
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-dsh-elwire] body::after { opacity: 0.4; }
+}
+`
+
+    /* ─────────────────────────────── copy ──────────────────────────────── */
+
+    const ZH = {
+      title: 'EL 线框主题',
+      description: '电致发光复古外观：暖黑底、琥珀辉光、灯丝描边。固定深色，不修改字体。',
+      on: '已开启',
+      off: '已关闭',
+    }
+    const EN = {
+      title: 'EL wire theme',
+      description: 'Electroluminescent retro look: warm-black panels, amber glow, lit hairlines. Always dark; the font is untouched.',
+      on: 'On',
+      off: 'Off',
+    }
+
+    const readDict = (locale) => {
+      try {
+        const active = String(locale?.getLocale?.()?.active ?? 'en')
+        return active.toLowerCase().startsWith('zh') ? ZH : EN
+      } catch {
+        return EN
+      }
+    }
+
+    /* ────────────────────────────── runtime ────────────────────────────── */
+
+    /**
+     * Mount the skin and its settings row.
+     * @param ctx - owning Cordis context.
+     */
+    function apply(ctx) {
+      const theme = ctx.get('theme')
+      const slots = ctx.get('slots')
+      const locale = ctx.get('locale')
+
+      let enabled = readEnabled()
+      /** Disposer of the live token-override layer, if any. */
+      let layerDispose = null
+      /** True while a layer registration is in flight, to absorb the echo. */
+      let layerPending = false
+      /** True when this plugin added body[data-ds-dark-theme] itself. */
+      let forcedDark = false
+      let applying = false
+
+      const listeners = new Set()
+      const rowStore = {
+        subscribe(listener) {
+          listeners.add(listener)
+          return () => { listeners.delete(listener) }
+        },
+        get() { return enabled },
+        set(next) {
+          const value = Boolean(next)
+          if (value === enabled) return
+          enabled = value
+          writeEnabled(value)
+          applyState()
+          for (const listener of [...listeners]) {
+            try { listener() } catch { /* a broken row must not stop the others */ }
+          }
+        },
+      }
+
+      const resolvedDark = () => {
+        try { return theme.getTheme().active.colorScheme === 'dark' } catch { return false }
+      }
+
+      /**
+       * Keep the host's dark branch selected while the skin is on: several
+       * host components pick element-level constants from the palette
+       * attribute rather than from tokens, so a light preference would paint
+       * light cards on this warm-black canvas.
+       */
+      const syncBodyScheme = () => {
+        const body = document.body
+        if (!body) return
+        if (enabled) {
+          if (!body.hasAttribute('data-ds-dark-theme')) {
+            body.setAttribute('data-ds-dark-theme', '')
+            forcedDark = true
+          }
+        } else if (forcedDark) {
+          if (!resolvedDark()) body.removeAttribute('data-ds-dark-theme')
+          forcedDark = false
+        }
+      }
+
+      const ensureLayer = () => {
+        if (layerDispose || layerPending || !theme) return
+        layerPending = true
+        try {
+          layerDispose = theme.overrideTokens(ID, buildTokens())
+        } catch (error) {
+          console.error(`[${ID}] could not register the token layer`, error)
+        } finally {
+          layerPending = false
+        }
+      }
+
+      const dropLayer = () => {
+        if (!layerDispose) return
+        const dispose = layerDispose
+        layerDispose = null
+        try { dispose() } catch { /* already gone */ }
+      }
+
+      /** Project the on/off choice onto the document. Idempotent. */
+      function applyState() {
+        if (typeof document === 'undefined' || applying) return
+        applying = true
+        try {
+          const root = document.documentElement
+          if (enabled) {
+            root.setAttribute(ATTR, '')
+            ensureLayer()
+          } else {
+            root.removeAttribute(ATTR)
+            dropLayer()
+          }
+          syncBodyScheme()
+        } finally {
+          applying = false
+        }
+      }
+
+      // 1. Root attribute + token layer, retracted wholesale on disposal.
+      ctx.effect(() => {
+        const root = document.documentElement
+        const previousAttr = root.getAttribute(ATTR)
+        applyState()
+        return () => {
+          if (previousAttr === null) root.removeAttribute(ATTR)
+          else root.setAttribute(ATTR, previousAttr)
+          dropLayer()
+          if (forcedDark) {
+            if (!resolvedDark()) document.body?.removeAttribute('data-ds-dark-theme')
+            forcedDark = false
+          }
+        }
+      }, `${ID}: root scope and token layer`)
+
+      // 2. Owned stylesheet. Re-injection after an apply refresh keeps the
+      //    content current instead of stacking a second element.
+      ctx.effect(() => {
+        if (typeof document === 'undefined') return
+        const selector = `style[data-plugin-css="${ID}/elwire.css"]`
+        const existing = document.querySelector(selector)
+        if (existing) {
+          existing.textContent = CSS
+          return () => { existing.remove() }
+        }
+        const style = document.createElement('style')
+        style.dataset.plugin = ID
+        style.dataset.pluginCss = `${ID}/elwire.css`
+        style.textContent = CSS
+        document.head.appendChild(style)
+        return () => { style.remove() }
+      }, `${ID}: stylesheet`)
+
+      // 3. Follow host palette changes: the dark branch may have been retracted
+      //    by the presenter, and the active theme may have switched underneath.
+      ctx.effect(() => ctx.on('theme/change', () => { applyState() }), `${ID}: theme change`)
+
+      // 4. Copy for the row, in both baseline locales.
+      if (locale) {
+        ctx.effect(() => {
+          const disposers = []
+          for (const [id, dict] of [['zh-CN', ZH], ['zh', ZH], ['en-US', EN], ['en', EN]]) {
+            try { disposers.push(locale.register(NS, id, dict)) } catch { /* already registered */ }
+          }
+          return () => { for (const dispose of disposers) { try { dispose() } catch { /* gone */ } } }
+        }, `${ID}: locale`)
+      }
+
+      // 5. The single preference row in Settings → General.
+      if (slots) {
+        const t = (key) => readDict(locale)[key] ?? key
+        const noopSubscribe = () => () => {}
+        const localeSubscribe = locale && typeof locale.subscribe === 'function'
+          ? (onChange) => locale.subscribe(onChange)
+          : noopSubscribe
+        const localeRevision = locale && typeof locale.getSnapshot === 'function'
+          ? () => { try { return locale.getSnapshot().revision } catch { return 0 } }
+          : () => 0
+
+        function ElwireRow() {
+          const on = React.useSyncExternalStore(rowStore.subscribe, rowStore.get, rowStore.get)
+          // Re-render when the active locale changes; the revision is the key.
+          React.useSyncExternalStore(localeSubscribe, localeRevision, localeRevision)
+          const label = t('title')
+          const description = t('description')
+          return h('div', {
+            style: {
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '16px',
+              padding: '16px 0',
+              borderBottom: '1px solid var(--dsw-alias-border-l2)',
+            },
+          },
+          h('div', { style: { minWidth: 0 } },
+            h('div', {
+              style: {
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                fontSize: '14px',
+                fontWeight: 600,
+                color: 'var(--dsw-alias-label-primary)',
+              },
+            },
+            h('span', {
+              'aria-hidden': true,
+              style: {
+                width: '6px',
+                height: '6px',
+                flex: 'none',
+                background: on ? 'var(--el-core, var(--dsw-alias-brand-primary))' : 'var(--dsw-alias-state-idle-primary)',
+                boxShadow: on ? '0 0 3px var(--el-bloom, transparent), 0 0 10px rgba(255, 153, 0, 0.55)' : 'none',
+              },
+            }),
+            label),
+            h('div', {
+              style: {
+                marginTop: '4px',
+                fontSize: '12px',
+                lineHeight: 1.5,
+                color: 'var(--dsw-alias-label-secondary)',
+                maxWidth: '42em',
+              },
+            }, description)),
+          h('button', {
+            type: 'button',
+            role: 'switch',
+            'aria-checked': on,
+            'aria-label': label,
+            title: on ? t('on') : t('off'),
+            onClick: () => rowStore.set(!on),
+            style: {
+              flex: 'none',
+              position: 'relative',
+              width: '40px',
+              height: '22px',
+              padding: 0,
+              borderRadius: '3px',
+              border: '1px solid var(--dsw-alias-border-l3)',
+              background: on ? 'var(--dsw-alias-brand-primary)' : 'var(--dsw-alias-bg-layer-2)',
+              cursor: 'pointer',
+              transition: 'background-color 120ms linear',
+            },
+          },
+          h('span', {
+            'aria-hidden': true,
+            style: {
+              position: 'absolute',
+              top: '2px',
+              left: on ? '20px' : '2px',
+              width: '16px',
+              height: '16px',
+              borderRadius: '1px',
+              background: on ? 'var(--dsw-alias-label-on-color)' : 'var(--dsw-alias-label-tertiary)',
+              transition: 'left 120ms linear',
+            },
+          })))
+        }
+
+        ctx.effect(() => slots.inject('settings.general.item', () => slots.register({
+          name: 'settings.general.item',
+          id: 'elwire',
+          order: 13,
+        }, ElwireRow)), `${ID}: settings row`)
+      }
+    }
+
+    /* ──────────────────────────── local state ──────────────────────────── */
+
+    const readEnabled = () => {
+      try {
+        const stored = localStorage.getItem(STORAGE_KEY)
+        return stored === null ? true : stored === '1'
+      } catch {
+        return true
+      }
+    }
+
+    const writeEnabled = (value) => {
+      try { localStorage.setItem(STORAGE_KEY, value ? '1' : '0') } catch { /* storage may be blocked */ }
+    }
+
+    // Exposed for tests and inspection only; the loader reads inject/apply.
+    return { inject: ['theme'], apply, buildTokens, CSS, PALETTE: P, STORAGE_KEY, ATTR }
+  },
+})

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="EL wire theme">
+  <defs>
+    <filter id="el-glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="1.6" result="halo"/>
+      <feMerge>
+        <feMergeNode in="halo"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+  <rect x="1" y="1" width="62" height="62" fill="#191513" stroke="#875F00" stroke-width="2"/>
+  <g filter="url(#el-glow)" fill="none" stroke="#FFD75F" stroke-width="4" stroke-linecap="square">
+    <path d="M20 18v28M20 18h14M20 32h10M20 46h14"/>
+    <path d="M44 18v28h12"/>
+  </g>
+  <rect x="6" y="55" width="10" height="2" fill="#FFFFD7"/>
+</svg>

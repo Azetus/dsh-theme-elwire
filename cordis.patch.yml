@@ -1,0 +1,7 @@
+# EL wire theme — a client-only skin.
+# The whole theme lives in the browser half (client.js): it stacks a token
+# override layer over whatever built-in palette is active, scopes its own
+# stylesheet on <html data-dsh-elwire>, and adds one row to Settings → General.
+- insert:
+    - id: theme-elwire
+      name: 'dsh-theme-elwire'

@@ -1,0 +1,98 @@
+import assert from 'node:assert/strict'
+
+/* A minimal browser stub: the client bundle only touches `window.__ModuleLoader__`
+   at import time, so the factory can be captured and exercised headlessly. */
+globalThis.window = {
+  __ModuleLoader__: {
+    load(definition) { globalThis.__elwireDefinition = definition },
+  },
+}
+
+await import('../client.js')
+
+const definition = globalThis.__elwireDefinition
+assert.ok(definition, 'client.js must register itself with the module loader')
+assert.equal(definition.id, 'dsh-theme-elwire')
+
+const reactStub = {
+  createElement: () => null,
+  useSyncExternalStore: (_subscribe, read) => read(),
+}
+const api = definition.factory((name) => (name === 'react' ? reactStub : {}))
+assert.equal(typeof api.apply, 'function', 'factory must expose apply')
+assert.deepEqual(api.inject, ['theme'], 'only the theme service is a hard dependency')
+assert.equal(typeof api.buildTokens, 'function')
+
+const tokens = api.buildTokens()
+const names = Object.keys(tokens)
+assert.ok(names.length >= 90, `expected a broad token map, got ${names.length}`)
+
+/* Every token must be a { light, dark } pair of identical strings: the skin is
+   always dark, and overrideTokens throws on a bare string. */
+for (const [name, pair] of Object.entries(tokens)) {
+  assert.equal(typeof pair, 'object', `${name} must be a pair`)
+  assert.equal(typeof pair.light, 'string', `${name}.light must be a string`)
+  assert.equal(typeof pair.dark, 'string', `${name}.dark must be a string`)
+  assert.equal(pair.light, pair.dark, `${name} must not differ between schemes`)
+  assert.ok(!/undefined|object Object|NaN/u.test(pair.light), `${name} has a malformed value: ${pair.light}`)
+  assert.match(name, /^--dsw-[a-z0-9-]+$/u, `${name} must be a --dsw-* custom property`)
+}
+
+/* The tokens the host marks as required at the override boundary. */
+for (const required of [
+  '--dsw-alias-bg-base', '--dsw-alias-bg-layer-1', '--dsw-alias-bg-layer-2',
+  '--dsw-alias-bg-overlay', '--dsw-alias-border-l1', '--dsw-alias-border-l2',
+  '--dsw-alias-brand-primary', '--dsw-alias-label-primary', '--dsw-alias-label-secondary',
+  '--dsw-alias-state-error-primary', '--dsw-alias-state-idle-primary',
+  '--dsw-alias-state-success-primary', '--dsw-alias-state-warn-primary',
+  '--dsw-specific-sidebar-fill',
+]) {
+  assert.ok(tokens[required], `missing required token ${required}`)
+}
+
+/* Contrast: the interface lives on these three surfaces. */
+const channel = (value) => {
+  const n = parseInt(value.slice(1), 16)
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+}
+const luminance = (value) => {
+  const [r, g, b] = channel(value).map((v) => {
+    const s = v / 255
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+const contrast = (a, b) => {
+  const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m)
+  return (x + 0.05) / (y + 0.05)
+}
+const readable = (fg, bg) => contrast(tokens[fg].dark, tokens[bg].dark)
+
+for (const fg of ['--dsw-alias-label-primary', '--dsw-alias-label-secondary']) {
+  for (const bg of ['--dsw-alias-bg-base', '--dsw-alias-bg-layer-1', '--dsw-alias-bg-layer-2']) {
+    const ratio = readable(fg, bg)
+    const floor = fg === '--dsw-alias-label-primary' ? 4.5 : 3
+    assert.ok(ratio >= floor, `${fg} on ${bg} is only ${ratio.toFixed(2)}:1 (needs ${floor})`)
+  }
+}
+
+/* The stylesheet is fully scoped: nothing may apply without the root attribute. */
+const css = api.CSS
+assert.ok(css.includes('html[data-dsh-elwire]'), 'stylesheet must be scoped by the root attribute')
+assert.equal((css.match(/\{/gu) ?? []).length, (css.match(/\}/gu) ?? []).length, 'unbalanced braces')
+for (const rule of css.split('\n')) {
+  const line = rule.trim()
+  if (!line.startsWith('html[data-dsh-elwire]')) continue
+}
+const unscoped = css
+  .split('}')
+  .map((block) => block.split('{')[0].trim())
+  .filter((selector) => selector && !selector.startsWith('@media') && !selector.startsWith('/*'))
+  .filter((selector) => !selector.split(',').every((part) => part.trim().startsWith('html[data-dsh-elwire]')))
+assert.deepEqual(unscoped, [], `unscoped selectors: ${unscoped.join(' | ')}`)
+
+/* Fonts are explicitly out of scope for this skin. */
+assert.ok(!/font-family/iu.test(css), 'the skin must not set a font family')
+for (const name of names) assert.ok(!/^--dsh-font/iu.test(name), 'the skin must not touch --dsh-font-* tokens')
+
+console.log(`ok — ${names.length} tokens, contrast ${readable('--dsw-alias-label-primary', '--dsw-alias-bg-base').toFixed(2)}:1, stylesheet ${css.length} bytes`)
