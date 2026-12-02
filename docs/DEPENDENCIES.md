@@ -14,8 +14,8 @@
 
 | 成员 | 用法 |
 | --- | --- |
-| `ctx.slots.inject` | `inject('settings.general.item', () => disposer)` |
-| `ctx.slots.register` | `register({ name: 'settings.general.item', id: 'elwire', order: 13 }, Component)` |
+| `ctx.slots.inject` | `inject('settings.section', () => disposer)` |
+| `ctx.slots.register` | `register({ name: 'settings.section', id: 'elwire', order: 1000, label: () => text }, Component)` |
 | `ctx.locale.register` | `register(ns, locale, dict)`，locale 取 `zh-CN`、`zh`、`en-US`、`en` |
 | `ctx.locale.getLocale` | 读 `active` |
 | `ctx.locale.subscribe` / `ctx.locale.getSnapshot` | 行组件随 `revision` 重渲染 |
@@ -39,6 +39,7 @@
 | `[data-conversation-tabs]` | 读 | 会话 View Tab 条 |
 | `html[data-dsh-elwire]` | 写 | 主题作用域 |
 | `html[data-dsh-elwire-flood]` | 写 | 全局强辉光作用域 |
+| `html[data-dsh-elwire-scanlines]` | 写 | 扫描线状态 `on` / `off` |
 
 ## 选择器锚点
 
@@ -65,6 +66,7 @@
 | `dsh-theme-elwire:enabled` | `'1'` / `'0'` |
 | `dsh-theme-elwire:palette` | `'amber'` / `'gold'` |
 | `dsh-theme-elwire:flood` | `'1'` / `'0'` |
+| `dsh-theme-elwire:scanlines` | `'1'` / `'0'` |
 
 ## CSS 自定义属性
 

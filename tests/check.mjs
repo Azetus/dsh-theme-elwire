@@ -128,6 +128,12 @@ assert.equal(typeof api.FLOOD_ATTR, 'string')
 assert.ok(css.includes(`[${api.FLOOD_ATTR}]`), 'the stylesheet must key the flood on its attribute')
 assert.ok(css.includes('var(--el-glow-flood)'), 'the flood rule must use its own glow')
 
+/* The scanline overlay is on by default and keyed on its own root attribute. */
+assert.equal(typeof api.SCAN_ATTR, 'string')
+assert.equal(typeof api.SCAN_KEY, 'string')
+assert.ok(css.includes(`[${api.SCAN_ATTR}="off"]`), 'the overlay must honour the scanline attribute')
+assert.ok(css.includes('body::after'), 'the overlay itself must exist')
+
 /* The four decoration targets are host markup anchors; keep them pinned so a
    future edit cannot silently drop one of them. */
 for (const anchor of ['_brandMark', '_railMark', '_sidebarCol', '_crumbCurrent', 'data-conversation-tabs', '[role="tab"]']) {

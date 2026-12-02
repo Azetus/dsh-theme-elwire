@@ -16,6 +16,10 @@ window.__ModuleLoader__.load({
     const FLOOD_KEY = 'dsh-theme-elwire:flood'
     /** Root attribute that opts the document into the global glow. */
     const FLOOD_ATTR = 'data-dsh-elwire-flood'
+    /** Durable scanline preference; the overlay is on by default. */
+    const SCAN_KEY = 'dsh-theme-elwire:scanlines'
+    /** Root attribute publishing the scanline state as `on` / `off`. */
+    const SCAN_ATTR = 'data-dsh-elwire-scanlines'
 
     /* ────────────────────────────── palette ────────────────────────────── */
 
@@ -452,6 +456,10 @@ html[data-dsh-elwire] body::after {
     repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.3) 0, rgba(0, 0, 0, 0.3) 1px, rgba(0, 0, 0, 0) 1px, rgba(0, 0, 0, 0) 3px);
   opacity: 0.55;
 }
+/* Scanline overlay switch: default on, the settings page can turn it off. */
+html[data-dsh-elwire][data-dsh-elwire-scanlines="off"] body::after {
+  display: none;
+}
 @media (prefers-reduced-motion: reduce) {
   html[data-dsh-elwire] body::after { opacity: 0.4; }
 }
@@ -461,23 +469,35 @@ html[data-dsh-elwire] body::after {
 
     const ZH = {
       title: 'EL 线框主题',
-      description: '电致发光复古外观：暖黑底、灯丝辉光、描边。固定深色，不修改字体。',
-      on: '已开启',
-      off: '已关闭',
+      'page.description': '电致发光复古外观：暖黑底、琥珀或金黄灯丝、外溢辉光与静态扫描线。固定深色，只改颜色与质感，不动字体和布局。',
+      'group.theme': '主题',
+      enabled: '启用',
+      'enabled.description': '关闭后立即恢复宿主原样；选择只存在本地。',
       'palette.label': '配色',
+      'palette.description': '两套配色共用同一组样式，只换灯丝颜色与底色。',
       'palette.amber': '琥珀橙',
       'palette.gold': '金黄',
+      'group.effects': '效果',
       flood: '全局强辉光',
+      'flood.description': '整站文字统一使用最强的一档辉光。',
+      scanlines: '扫描线',
+      'scanlines.description': '视口上的一层静态扫描线与暗角。',
     }
     const EN = {
       title: 'EL wire theme',
-      description: 'Electroluminescent retro look: warm-black panels, lit hairlines, glowing type. Always dark; the font is untouched.',
-      on: 'On',
-      off: 'Off',
+      'page.description': 'Electroluminescent retro look: warm-black panels, amber or gold filament type, blooming glow and a static scanline pass. Always dark; colours and texture only, never the font or the layout.',
+      'group.theme': 'Theme',
+      enabled: 'Enable',
+      'enabled.description': 'Turning it off restores the stock appearance immediately; the choice is stored locally.',
       'palette.label': 'Palette',
+      'palette.description': 'Both palettes share the same stylesheet; only the filament colour and the base change.',
       'palette.amber': 'Amber',
       'palette.gold': 'Gold',
+      'group.effects': 'Effects',
       flood: 'Global strong glow',
+      'flood.description': 'Raises every text run to the strongest glow layer.',
+      scanlines: 'Scanlines',
+      'scanlines.description': 'A static scanline and vignette pass over the viewport.',
     }
 
     const readDict = (locale) => {
@@ -594,6 +614,7 @@ html[data-dsh-elwire] body::after {
       let enabled = readEnabled()
       let palette = readPalette()
       let flood = readFlood()
+      let scanlines = readScanlines()
       /** Disposer of the live token-override layer, if any. */
       let layerDispose = null
       /** True while a layer registration is in flight, to absorb the echo. */
@@ -605,9 +626,9 @@ html[data-dsh-elwire] body::after {
       const listeners = new Set()
       // One stable snapshot object: useSyncExternalStore re-renders by identity,
       // and the row reads every control from the same value.
-      let snapshot = { enabled, palette, flood }
+      let snapshot = { enabled, palette, flood, scanlines }
       const notify = () => {
-        snapshot = { enabled, palette, flood }
+        snapshot = { enabled, palette, flood, scanlines }
         for (const listener of [...listeners]) {
           try { listener() } catch { /* one broken subscriber must not stop the rest */ }
         }
@@ -638,6 +659,14 @@ html[data-dsh-elwire] body::after {
           if (value === flood) return
           flood = value
           writeFlood(value)
+          applyState()
+          notify()
+        },
+        setScanlines(next) {
+          const value = Boolean(next)
+          if (value === scanlines) return
+          scanlines = value
+          writeScanlines(value)
           applyState()
           notify()
         },
@@ -710,10 +739,12 @@ html[data-dsh-elwire] body::after {
             root.setAttribute(ATTR, '')
             if (flood) root.setAttribute(FLOOD_ATTR, '')
             else root.removeAttribute(FLOOD_ATTR)
+            root.setAttribute(SCAN_ATTR, scanlines ? 'on' : 'off')
             ensureLayer()
           } else {
             root.removeAttribute(ATTR)
             root.removeAttribute(FLOOD_ATTR)
+            root.removeAttribute(SCAN_ATTR)
             dropLayer()
           }
           syncBodyScheme()
@@ -727,12 +758,15 @@ html[data-dsh-elwire] body::after {
         const root = document.documentElement
         const previousAttr = root.getAttribute(ATTR)
         const previousFlood = root.getAttribute(FLOOD_ATTR)
+        const previousScan = root.getAttribute(SCAN_ATTR)
         applyState()
         return () => {
           if (previousAttr === null) root.removeAttribute(ATTR)
           else root.setAttribute(ATTR, previousAttr)
           if (previousFlood === null) root.removeAttribute(FLOOD_ATTR)
           else root.setAttribute(FLOOD_ATTR, previousFlood)
+          if (previousScan === null) root.removeAttribute(SCAN_ATTR)
+          else root.setAttribute(SCAN_ATTR, previousScan)
           dropLayer()
           if (forcedDark) {
             if (!resolvedDark()) document.body?.removeAttribute('data-ds-dark-theme')
@@ -777,7 +811,7 @@ html[data-dsh-elwire] body::after {
         }, `${ID}: locale`)
       }
 
-      // 5. The single preference row in Settings → General.
+      // 5. The settings page in Settings → EL wire theme (last section).
       if (slots) {
         const t = (key) => readDict(locale)[key] ?? key
         const noopSubscribe = () => () => {}
@@ -793,10 +827,10 @@ html[data-dsh-elwire] body::after {
          * plugins, so the markup and behaviour are copied from them: a button
          * with role="switch" and aria-checked. Geometry is flex-based, so the
          * knob is centred by layout instead of hand-tuned offsets.
-         * @param {{ checked: boolean, label: string, onChange: () => void, small?: boolean }} props
+         * @param {{ checked: boolean, label: string, onChange: () => void, small?: boolean, disabled?: boolean }} props
          * @returns the switch element.
          */
-        function Switch({ checked, label, onChange, small = false }) {
+        function Switch({ checked, label, onChange, small = false, disabled = false }) {
           const width = small ? 32 : 40
           const height = small ? 18 : 22
           const knob = small ? 12 : 16
@@ -807,6 +841,7 @@ html[data-dsh-elwire] body::after {
             'aria-checked': checked,
             'aria-label': label,
             title: label,
+            disabled,
             onClick: onChange,
             style: {
               display: 'inline-flex',
@@ -819,7 +854,8 @@ html[data-dsh-elwire] body::after {
               borderRadius: '999px',
               border: '1px solid var(--dsw-alias-border-l3)',
               background: checked ? 'var(--dsw-alias-brand-primary)' : 'var(--dsw-alias-bg-layer-2)',
-              cursor: 'pointer',
+              cursor: disabled ? 'default' : 'pointer',
+              opacity: disabled ? 0.5 : 1,
               transition: 'background-color 120ms linear',
             },
           },
@@ -837,131 +873,158 @@ html[data-dsh-elwire] body::after {
           }))
         }
 
-        function ElwireRow() {
-          const state = React.useSyncExternalStore(rowStore.subscribe, rowStore.get, rowStore.get)
-          // Re-render when the active locale changes; the revision is the key.
-          React.useSyncExternalStore(localeSubscribe, localeRevision, localeRevision)
-          const on = state.enabled
-          const label = t('title')
-          const description = t('description')
+        /** One settings row: label and description on the left, control on the right. */
+        function Row({ title, description, children, muted = false }) {
           return h('div', {
             style: {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
               gap: '16px',
-              padding: '16px 0',
+              padding: '14px 0',
               borderBottom: '1px solid var(--dsw-alias-border-l2)',
+              opacity: muted ? 0.55 : 1,
             },
           },
           h('div', { style: { minWidth: 0 } },
             h('div', {
+              style: { fontSize: '14px', fontWeight: 600, color: 'var(--dsw-alias-label-primary)' },
+            }, title),
+            h('div', {
               style: {
-                display: 'flex',
+                marginTop: '2px',
+                fontSize: '12px',
+                lineHeight: 1.5,
+                color: 'var(--dsw-alias-label-secondary)',
+              },
+            }, description)),
+          h('div', {
+            style: { flex: 'none', display: 'flex', alignItems: 'center', gap: '8px' },
+          }, children))
+        }
+
+        /** Small caption above a group of rows. */
+        function Caption({ children }) {
+          return h('div', {
+            style: {
+              margin: '20px 0 2px',
+              fontSize: '12px',
+              fontWeight: 600,
+              letterSpacing: '0.02em',
+              color: 'var(--dsw-alias-label-secondary)',
+            },
+          }, children)
+        }
+
+        function ElwireSettings() {
+          const state = React.useSyncExternalStore(rowStore.subscribe, rowStore.get, rowStore.get)
+          // Re-render when the active locale changes; the revision is the key.
+          React.useSyncExternalStore(localeSubscribe, localeRevision, localeRevision)
+          const on = state.enabled
+          const paletteControl = h('div', {
+            role: 'group',
+            'aria-label': t('palette.label'),
+            style: { display: 'flex', gap: '8px', flexWrap: 'wrap' },
+          },
+          ...PALETTE_IDS.map((id) => {
+            const colors = PALETTES[id]
+            const selected = state.palette === id
+            return h('button', {
+              key: id,
+              type: 'button',
+              'aria-pressed': selected,
+              disabled: !on,
+              onClick: () => rowStore.setPalette(id),
+              style: {
+                display: 'inline-flex',
                 alignItems: 'center',
-                gap: '8px',
-                fontSize: '14px',
-                fontWeight: 600,
-                color: 'var(--dsw-alias-label-primary)',
+                gap: '6px',
+                padding: '5px 10px',
+                borderRadius: '2px',
+                border: selected
+                  ? '1px solid var(--dsw-alias-brand-primary)'
+                  : '1px solid var(--dsw-alias-border-l2)',
+                background: colors.bg,
+                color: colors.text,
+                font: 'inherit',
+                fontSize: '12px',
+                lineHeight: '18px',
+                cursor: on ? 'pointer' : 'default',
               },
             },
             h('span', {
               'aria-hidden': true,
               style: {
-                width: '6px',
-                height: '6px',
+                width: '10px',
+                height: '10px',
                 flex: 'none',
-                background: on ? 'var(--el-core, var(--dsw-alias-brand-primary))' : 'var(--dsw-alias-state-idle-primary)',
-                boxShadow: on ? '0 0 3px var(--el-bloom, transparent), 0 0 10px color-mix(in srgb, var(--el-bloom, #FF9900) 55%, transparent)' : 'none',
+                background: colors.text,
+                boxShadow: `0 0 4px ${colors.bloom}`,
               },
             }),
-            label),
-            h('div', {
-              style: {
-                marginTop: '4px',
-                fontSize: '12px',
-                lineHeight: 1.5,
-                color: 'var(--dsw-alias-label-secondary)',
-                maxWidth: '42em',
-              },
-            }, description),
-            h('div', {
-              role: 'group',
-              'aria-label': t('palette.label'),
-              style: { display: 'flex', gap: '8px', marginTop: '10px', flexWrap: 'wrap' },
+            t(`palette.${id}`))
+          }))
+
+          return h('div', {
+            style: { padding: '8px 0 32px', maxWidth: '760px' },
+          },
+          h('h2', {
+            style: { margin: 0, fontSize: '18px', fontWeight: 600, color: 'var(--dsw-alias-label-primary)' },
+          }, t('title')),
+          h('p', {
+            style: {
+              margin: '6px 0 0',
+              fontSize: '13px',
+              lineHeight: 1.6,
+              color: 'var(--dsw-alias-label-secondary)',
             },
-            ...PALETTE_IDS.map((id) => {
-              const colors = PALETTES[id]
-              const selected = state.palette === id
-              return h('button', {
-                key: id,
-                type: 'button',
-                'aria-pressed': selected,
-                onClick: () => rowStore.setPalette(id),
-                style: {
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  padding: '4px 8px',
-                  borderRadius: '2px',
-                  border: selected
-                    ? '1px solid var(--dsw-alias-brand-primary)'
-                    : '1px solid var(--dsw-alias-border-l2)',
-                  background: colors.bg,
-                  color: colors.text,
-                  font: 'inherit',
-                  fontSize: '12px',
-                  lineHeight: '18px',
-                  cursor: 'pointer',
-                  opacity: on ? 1 : 0.6,
-                },
-              },
-              h('span', {
-                'aria-hidden': true,
-                style: {
-                  width: '10px',
-                  height: '10px',
-                  flex: 'none',
-                  background: colors.text,
-                  boxShadow: `0 0 4px ${colors.bloom}`,
-                },
-              }),
-              t(`palette.${id}`))
+          }, t('page.description')),
+          h(Caption, null, t('group.theme')),
+          h(Row, { title: t('enabled'), description: t('enabled.description') },
+            h(Switch, {
+              checked: on,
+              label: t('enabled'),
+              onChange: () => rowStore.setEnabled(!on),
             })),
-            h('div', {
-              style: { display: 'inline-flex', alignItems: 'center', gap: '8px', marginTop: '10px' },
-            },
+          h(Row, {
+            title: t('palette.label'),
+            description: t('palette.description'),
+            muted: !on,
+          }, paletteControl),
+          h(Caption, null, t('group.effects')),
+          h(Row, { title: t('flood'), description: t('flood.description'), muted: !on },
             h(Switch, {
               checked: state.flood,
-              small: true,
               label: t('flood'),
+              disabled: !on,
               onChange: () => rowStore.setFlood(!state.flood),
-            }),
-            h('span', {
-              style: { fontSize: '12px', lineHeight: '18px', color: 'var(--dsw-alias-label-secondary)' },
-            }, t('flood')))),
-          h(Switch, {
-            checked: on,
-            label,
-            onChange: () => rowStore.setEnabled(!on),
-          }))
+            })),
+          h(Row, { title: t('scanlines'), description: t('scanlines.description'), muted: !on },
+            h(Switch, {
+              checked: state.scanlines,
+              label: t('scanlines'),
+              disabled: !on,
+              onChange: () => rowStore.setScanlines(!state.scanlines),
+            })))
         }
 
         // A duplicate registration would throw out of apply, so the failure is
-        // contained here: a missing row is a degraded skin, an unactivated
-        // entry is a failed boot.
+        // contained here: a missing page is a degraded skin, an unactivated
+        // entry is a failed boot. The label is a thunk, so the nav text follows
+        // the active locale without re-registering.
         ctx.effect(() => {
           try {
-            return slots.inject('settings.general.item', () => slots.register({
-              name: 'settings.general.item',
+            return slots.inject('settings.section', () => slots.register({
+              name: 'settings.section',
               id: 'elwire',
-              order: 13,
-            }, ElwireRow))
+              order: 1000,
+              label: () => t('title'),
+            }, ElwireSettings))
           } catch (error) {
-            console.warn(`[${ID}] could not register the settings row`, error)
+            console.warn(`[${ID}] could not register the settings page`, error)
             return () => {}
           }
-        }, `${ID}: settings row`)
+        }, `${ID}: settings page`)
       }
 
       // 6. Hover glow. The host already defines hover feedback for roughly three
@@ -1061,10 +1124,23 @@ html[data-dsh-elwire] body::after {
       try { localStorage.setItem(FLOOD_KEY, value ? '1' : '0') } catch { /* storage may be blocked */ }
     }
 
+    const readScanlines = () => {
+      try {
+        const stored = localStorage.getItem(SCAN_KEY)
+        return stored === null ? true : stored === '1'
+      } catch {
+        return true
+      }
+    }
+
+    const writeScanlines = (value) => {
+      try { localStorage.setItem(SCAN_KEY, value ? '1' : '0') } catch { /* storage may be blocked */ }
+    }
+
     // Exposed for tests and inspection only; the loader reads inject/apply.
     return {
       inject: ['theme'], apply, buildTokens, CSS, PALETTES, PALETTE_IDS, DEFAULT_PALETTE,
-      STORAGE_KEY, PALETTE_KEY, FLOOD_KEY, ATTR, FLOOD_ATTR,
+      STORAGE_KEY, PALETTE_KEY, FLOOD_KEY, SCAN_KEY, ATTR, FLOOD_ATTR, SCAN_ATTR,
       hover: { pickHoverSelectors, buildHoverCss, HOVER_CAP },
     }
   },

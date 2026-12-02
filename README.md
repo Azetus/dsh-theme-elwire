@@ -34,13 +34,14 @@ Reload the page after installing; restart the app if the plugin manager asks for
 
 ## Use
 
-Open **Settings → General → EL wire theme**:
+Open **Settings → EL wire theme** (the last section):
 
-- the master switch enables or disables the skin; turning it off restores the stock appearance immediately;
-- **Amber** / **Gold** pick the palette — Gold runs on a warmer black base with its own line colour;
-- **Global strong glow** (off by default) raises every text run to the strongest glow layer.
+- **Enable** turns the skin on or off; turning it off restores the stock appearance immediately;
+- **Palette**: **Amber** / **Gold** — Gold runs on a warmer black base with its own line colour;
+- **Global strong glow** (off by default) raises every text run to the strongest glow layer;
+- **Scanlines** (on by default) controls the static scanline and vignette pass.
 
-The three choices live in the browser's local storage, not in the harness settings.
+The choices live in the browser's local storage, not in the harness settings.
 
 ## Compatibility
 
