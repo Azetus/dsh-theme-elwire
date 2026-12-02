@@ -1,15 +1,22 @@
 {
   "name": "dsh-theme-elwire",
   "version": "0.1.0",
-  "private": true,
   "description": "Electroluminescent (EL) retro theme for the DSH Web UI: warm-black panels, amber glow, lit hairlines. Always dark; the host font stays untouched.",
   "type": "module",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Azetus/dsh-theme-elwire.git"
+  },
+  "homepage": "https://github.com/Azetus/dsh-theme-elwire",
+  "bugs": {
+    "url": "https://github.com/Azetus/dsh-theme-elwire/issues"
+  },
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
     "./locale/*.json": "./locale/*.json",
-    "./icon": "./icon.svg"
+    "./icon": "./assets/icon.svg"
   },
   "files": [
     "index.js",
@@ -17,9 +24,12 @@
     "cordis.patch.yml",
     "locale/*.json",
     "docs",
-    "icon.svg"
+    "README.md",
+    "README.zh.md",
+    "assets/icon.svg",
+    "assets/preview"
   ],
-  "icon": "icon.svg",
+  "icon": "assets/icon.svg",
   "scripts": {
     "bundle": "node scripts/bundle.mjs",
     "check": "node --check client.js && node tests/check.mjs"

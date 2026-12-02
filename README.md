@@ -1,23 +1,56 @@
-# dsh-theme-elwire
+# EL wire theme for DeepSeek Harness
 
-电致发光（EL）复古主题，给 DeepSeek Harness Web UI：暖黑底、琥珀／金黄灯丝、辉光、扫描线。固定深色，不改字体，只改颜色与质感。
+An electroluminescent retro skin for the DeepSeek Harness Web UI: warm-black panels, amber or gold filament type, blooming glow and a faint scanline pass. Always dark — it changes colours and glow only, never the font or the layout.
 
-## 安装
+**Amber**
 
-**设置 → 插件 → 添加插件**，填本目录路径，或填 `npm run bundle` 产出的 `.tgz` 完整路径，然后重启。
+![Amber palette](assets/preview/amber.png)
 
-## 使用
+**Gold**
 
-**设置 → 通用 → EL 线框主题**：一个总开关、两个配色（琥珀橙 / 金黄），以及一个「全局强辉光」开关（默认关闭）。关掉即恢复宿主原样，选择记在本地，不写宿主设置。
+![Gold palette](assets/preview/gold.png)
 
-## 开发
+## Install
+
+### From npm
+
+Add the package by name:
 
 ```sh
-npm run check    # 语法 + token/对比度/悬停断言
-npm run bundle   # 打包到 bundles/
+dsh plugin --profile web add dsh-theme-elwire
 ```
 
-## 文档
+In the desktop app, open **Settings → Plugins → Add plugin** and enter `dsh-theme-elwire` instead.
 
-- 色表：[docs/PALETTE.md](docs/PALETTE.md)
-- 功能与限制：[docs/DETAIL.md](docs/DETAIL.md)
+### From a release tarball
+
+Download `dsh-theme-elwire-<version>.tgz` from the repository's releases page, then point **Settings → Plugins → Add plugin** at its full path.
+
+### From a local checkout
+
+For development, point the same dialog at this directory.
+
+Reload the page after installing; restart the app if the plugin manager asks for it.
+
+## Use
+
+Open **Settings → General → EL wire theme**:
+
+- the master switch enables or disables the skin; turning it off restores the stock appearance immediately;
+- **Amber** / **Gold** pick the palette — Gold runs on a warmer black base with its own line colour;
+- **Global strong glow** (off by default) raises every text run to the strongest glow layer.
+
+The three choices live in the browser's local storage, not in the harness settings.
+
+## Compatibility
+
+DeepSeek Harness `>= 0.2.2-rc.5`.
+
+## Limits
+
+- Always dark: while the skin is on, the UI stays on its dark palette even when the harness appearance is set to light.
+- Typography and layout are untouched; only colours, glow and corner radii change.
+
+## Uninstall
+
+Turn the master switch off, or remove the plugin from **Settings → Plugins**. Either way the stock appearance returns immediately — the plugin writes no profile files and changes no harness settings.

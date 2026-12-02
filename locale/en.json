@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "EL wire theme",
-    "description": "Electroluminescent retro look: warm-black panels, amber glow, lit hairlines. Always dark, and the font is left untouched; toggle it in Settings → General.",
-    "detail": "docs/DETAIL.md"
+    "description": "Electroluminescent retro look: warm-black panels, amber or gold glow, lit hairlines. Always dark, and the font is left untouched; toggle it and pick a palette in Settings → General.",
+    "detail": "README.md"
   }
 }
