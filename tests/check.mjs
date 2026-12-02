@@ -134,6 +134,10 @@ assert.equal(typeof api.SCAN_KEY, 'string')
 assert.ok(css.includes(`[${api.SCAN_ATTR}="off"]`), 'the overlay must honour the scanline attribute')
 assert.ok(css.includes('body::after'), 'the overlay itself must exist')
 
+/* The flood halo scales with the font size, and dim text tiers rise under it. */
+assert.ok(tokens['--el-glow-flood'].dark.includes('0.21em'), 'the flood must scale with the font size')
+assert.ok(css.includes('--dsw-alias-label-caption: var(--el-muted)'), 'flood must raise the dim text tiers')
+
 /* The four decoration targets are host markup anchors; keep them pinned so a
    future edit cannot silently drop one of them. */
 for (const anchor of ['_brandMark', '_railMark', '_sidebarCol', '_crumbCurrent', 'data-conversation-tabs', '[role="tab"]']) {

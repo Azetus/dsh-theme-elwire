@@ -292,8 +292,10 @@ window.__ModuleLoader__.load({
         '--el-glow-soft': `0 0 3px ${rgba(P.bloom, 0.22)}`,
         '--el-glow-strong': `0 0 1px ${P.core}, 0 0 3px ${rgba(P.bloom, 0.9)}, 0 0 9px ${rgba(P.bloom, 0.45)}, 0 0 20px ${rgba(P.bloom, 0.22)}`,
         // The reference page's strongest layer, kept separate so the opt-in
-        // flood can be tuned without retuning the selective strong glow.
-        '--el-glow-flood': `0 0 1px ${P.core}, 0 0 3px ${rgba(P.bloom, 0.95)}, 0 0 8px ${rgba(P.bloom, 0.65)}, 0 0 20px ${rgba(P.bloom, 0.32)}`,
+        // flood can be tuned without retuning the selective strong glow. The
+        // halo scales with the font size (em), calibrated so 14px text keeps
+        // exactly the old 3/8/20px falloff while larger type blooms further.
+        '--el-glow-flood': `0 0 1px ${P.core}, 0 0 0.21em ${rgba(P.bloom, 0.95)}, 0 0 0.57em ${rgba(P.bloom, 0.65)}, 0 0 1.43em ${rgba(P.bloom, 0.32)}`,
         '--dsw-focus-ring-color': P.active,
       }
 
@@ -326,7 +328,7 @@ window.__ModuleLoader__.load({
         `--el-rule: ${P.line}`,
         `--el-glow-soft: 0 0 3px ${rgba(P.bloom, 0.22)}`,
         `--el-glow-strong: 0 0 1px ${P.core}, 0 0 3px ${rgba(P.bloom, 0.9)}, 0 0 9px ${rgba(P.bloom, 0.45)}, 0 0 20px ${rgba(P.bloom, 0.22)}`,
-        `--el-glow-flood: 0 0 1px ${P.core}, 0 0 3px ${rgba(P.bloom, 0.95)}, 0 0 8px ${rgba(P.bloom, 0.65)}, 0 0 20px ${rgba(P.bloom, 0.32)}`,
+        `--el-glow-flood: 0 0 1px ${P.core}, 0 0 0.21em ${rgba(P.bloom, 0.95)}, 0 0 0.57em ${rgba(P.bloom, 0.65)}, 0 0 1.43em ${rgba(P.bloom, 0.32)}`,
         `--dsw-focus-ring-color: ${P.active}`,
       ].join('; ')
     }
@@ -361,6 +363,14 @@ html[data-dsh-elwire] body {
 html[data-dsh-elwire][data-dsh-elwire-flood] body,
 html[data-dsh-elwire][data-dsh-elwire-flood] body * {
   text-shadow: var(--el-glow-flood) !important;
+}
+/* Flood is a "everything lit" mode, so the dim text tiers rise one step: a
+   caption that stays dark is only a silhouette inside its own halo. The values
+   are inline custom properties on <body>, hence !important. */
+html[data-dsh-elwire][data-dsh-elwire-flood] body {
+  --dsw-alias-label-secondary: var(--el-text) !important;
+  --dsw-alias-label-tertiary: var(--el-muted) !important;
+  --dsw-alias-label-caption: var(--el-muted) !important;
 }
 html[data-dsh-elwire][data-dsh-elwire-flood] body {
   --el-glow-max: var(--el-glow-flood);
