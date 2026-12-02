@@ -350,9 +350,15 @@ html[data-dsh-elwire] body {
   --el-glow-rest-sidebar: 0 0 4px color-mix(in srgb, var(--el-bloom) 32%, transparent);
 }
 /* Global flood (opt-in, off by default): the reference page's strongest layer
-   on every text run, added by the row's second switch. */
+   on every text run, added by the row's second switch. The universal rule is
+   deliberate: flood means every glyph, so no ancestor shadow, element-level
+   reset or another plugin's stylesheet can leave a subtree un-lit. It is the
+   one place this skin uses !important. */
+html[data-dsh-elwire][data-dsh-elwire-flood] body,
+html[data-dsh-elwire][data-dsh-elwire-flood] body * {
+  text-shadow: var(--el-glow-flood) !important;
+}
 html[data-dsh-elwire][data-dsh-elwire-flood] body {
-  text-shadow: var(--el-glow-flood);
   --el-glow-max: var(--el-glow-flood);
   --el-glow-rest: var(--el-glow-flood);
   --el-glow-rest-sidebar: var(--el-glow-flood);
