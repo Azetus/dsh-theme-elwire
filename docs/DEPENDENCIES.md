@@ -39,7 +39,8 @@
 | `[data-conversation-tabs]` | 读 | 会话 View Tab 条 |
 | `html[data-dsh-elwire]` | 写 | 主题作用域 |
 | `html[data-dsh-elwire-flood]` | 写 | 全局强辉光作用域 |
-| `html[data-dsh-elwire-scanlines]` | 写 | 扫描线状态 `on` / `off` |
+| `html[data-dsh-elwire-scanlines]` | 写 | 扫描线状态：`off` / `low` / `mid` / `high` |
+| `html[data-dsh-elwire-scanline-motion]` | 写 | 扫描线漂移动效开关 |
 
 ## 选择器锚点
 
@@ -67,6 +68,8 @@
 | `dsh-theme-elwire:palette` | `'amber'` / `'gold'` |
 | `dsh-theme-elwire:flood` | `'1'` / `'0'` |
 | `dsh-theme-elwire:scanlines` | `'1'` / `'0'` |
+| `dsh-theme-elwire:scanline-level` | `'low'` / `'mid'` / `'high'` |
+| `dsh-theme-elwire:scanline-motion` | `'1'` / `'0'` |
 
 ## CSS 自定义属性
 

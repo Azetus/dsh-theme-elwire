@@ -4,14 +4,14 @@
 
 ## 定位
 
-纯客户端换肤插件：只通过宿主暴露的主题、槽位、本地化服务与一份自注入样式表工作。不写 profile、不改宿主设置、不注册主题 id、不碰会话与网络。
+纯客户端换肤插件：只通过宿主暴露的主题、槽位、本地化服务与一份自注入样式表工作。不写 profile、不改宿主设置、不注册主题 id、不碰会话与网络。主题身份是 EL（发光色、灯丝描边、辉光）；「屏幕痕迹」是额外加的 CRT 怀旧层，不是 EL 特性。
 
 ## 机制
 
 1. **Token 层**：`ctx.theme.overrideTokens(ID, tokens)` 把 156 个 `--dsw-*`、10 个 `--shiki-*` 与 17 个自有 `--el-*` 交给宿主；宿主 `ThemePresenter` 以内联自定义属性写到 `<body>`，所以颜色不需要我们覆盖宿主选择器。
 2. **静态样式表**：自建 `<style data-plugin="dsh-theme-elwire" data-plugin-css="…/elwire.css">`，全部规则挂在 `html[data-dsh-elwire]` 下。
 3. **Hover 镜像表**：扫描 `document.styleSheets` / `adoptedStyleSheets` 中所有含 `:hover` 的规则，镜像成 `text-shadow: var(--el-glow-max)` 加图标 `drop-shadow`，上限 400 条；`head` 的 `MutationObserver` + rAF 去抖重建。
-4. **作用域开关**：`html[data-dsh-elwire]` 开主题，`html[data-dsh-elwire-flood]` 开全局强辉光，`html[data-dsh-elwire-scanlines="on|off"]` 记录扫描线状态（默认 `on`）；关闭即摘属性并 dispose token 层。
+4. **作用域开关**：`html[data-dsh-elwire]` 开主题，`html[data-dsh-elwire-flood]` 开全局强辉光，`html[data-dsh-elwire-scanlines="off|low|mid|high"]` 记录屏幕痕迹状态（默认 `off`，开启时用强度档位），`html[data-dsh-elwire-scanline-motion]` 开光带动效；关闭即摘属性并 dispose token 层。
 
 ## 文件地图
 
@@ -32,11 +32,11 @@
 
 - 固定深色：两套调色板的 `light` 与 `dark` 同值；必要时补 `body[data-ds-dark-theme]`。
 - 字体不动：不声明 `font-family`，不写 `--dsh-font-*`（`npm run check` 断言）。
-- 布局不动：只改颜色、辉光、圆角与一条 fixed 扫描线图层。
+- 布局不动：只改颜色、辉光、圆角与一条 fixed 屏幕痕迹图层。
 - 所有样式必须 scoped 在 `html[data-dsh-elwire]` 下（断言）。
 - `!important` 只允许出现在 flood 规则里。
-- 扫描线默认开启，只由 `data-dsh-elwire-scanlines="off"` 关闭。
-- 状态只写 `localStorage` 的四个键。
+- 屏幕痕迹默认关闭（强度默认 `mid`），关闭时属性值为 `off`；已显式开关的用户保留自己的选择。光带动效默认关闭，实现为一条 35vh 光带每 7 s 扫过视口，`prefers-reduced-motion` 下整层不渲染。
+- 状态只写 `localStorage` 的六个键。
 
 ## 与宿主的耦合
 
@@ -44,10 +44,11 @@
 
 ## 验证
 
-1. `npm run check`：token 形状与必需项、两套配色键集一致、对比度、样式表作用域、装饰锚点、扫描线属性、hover 镜像的过滤与上限。
+1. `npm run check`：token 形状与必需项、两套配色键集一致、对比度、样式表作用域、装饰锚点、屏幕痕迹属性与默认值、hover 镜像的过滤与上限。
 2. 目视（无法自动化）：品牌图标强辉光、侧栏静息与悬停、会话标题、会话 View Tab（静息弱／选中强）。
-3. 打开「全局强辉光」，确认侧栏与插件面板也被覆盖；关掉「扫描线」，确认 `body::after` 的图层消失。
-4. 切换两套配色，确认辉光、扫描线、语法色与焦点环一起变化。
+3. 打开「全局强辉光」，确认侧栏与插件面板也被覆盖、占位文字与插件页小字仍可读；屏幕痕迹默认不可见，手动开启后 `body::after` 的图层出现。
+4. 屏幕痕迹强度切三档，确认浓淡变化；打开「光带动效」，确认光带约 7 s 扫过一遍且不遮挡阅读；再开系统「减少动态效果」确认光带消失。
+5. 切换两套配色，确认辉光、屏幕痕迹、语法色与焦点环一起变化。
 
 ## 打包与安装
 
@@ -66,7 +67,7 @@
 
 - 设置页关总开关：摘属性 + dispose 层，立即恢复。
 - 插件页禁用或移除：entry 卸载，样式表与 token 层一并清理。
-- 极端情况下删除 `localStorage` 的四个键即回到默认。
+- 极端情况下删除 `localStorage` 的六个键即回到默认。
 
 ## 决策记录
 
@@ -77,6 +78,8 @@
 | flood 用 `!important` | 语义就是全覆盖；否则祖先、元素级重置或别的插件都可能留下暗区 |
 | `--el-*` 也走 token 层 | 切配色时辉光、扫描线、语法色与焦点环一起变 |
 | flood 用 em 缩放并抬暗字档位 | 固定 px 在 12–14 px 的稠密 CJK 上会填满字缝；em 让大字更炸、小字更清，抬档恢复图底对比 |
+| 屏幕痕迹做光带而不是平移纹理 | 扫描线是周期性均匀纹理，平移在任何速度下都会被感知为闪烁而非位移；光带有可见的边缘，7 s 一次的扫过才读得出来。整层只用 transform |
+| 屏幕痕迹默认关闭 | EL 面板不扫描，这一层是 CRT 怀旧元素；保留下视觉但默认不开启，避免把 CRT 特征误当成 EL 特性 |
 | 强制 `body[data-ds-dark-theme]` | 宿主部分组件按明暗分支取元素级常量，浅色分支会在暖黑底上露出亮卡片 |
 
 ## 已知边界

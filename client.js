@@ -16,10 +16,22 @@ window.__ModuleLoader__.load({
     const FLOOD_KEY = 'dsh-theme-elwire:flood'
     /** Root attribute that opts the document into the global glow. */
     const FLOOD_ATTR = 'data-dsh-elwire-flood'
-    /** Durable scanline preference; the overlay is on by default. */
+    /** Durable scanline preference; the overlay is opt-in. */
     const SCAN_KEY = 'dsh-theme-elwire:scanlines'
-    /** Root attribute publishing the scanline state as `on` / `off`. */
+    /** Scanlines are a CRT-style addition, so they stay off for new users. */
+    const DEFAULT_SCANLINES = false
+    /** Root attribute publishing the scanline state: `off` or a level id. */
     const SCAN_ATTR = 'data-dsh-elwire-scanlines'
+    /** Intensity level used while the overlay is on. */
+    const SCAN_LEVEL_KEY = 'dsh-theme-elwire:scanline-level'
+    /** Durable drift-animation preference; off by default. */
+    const SCAN_MOTION_KEY = 'dsh-theme-elwire:scanline-motion'
+    /** Root attribute that turns the drift animation on. */
+    const SCAN_MOTION_ATTR = 'data-dsh-elwire-scanline-motion'
+    /** Accepted scanline intensity levels. */
+    const SCAN_LEVELS = ['low', 'mid', 'high']
+    /** Level used when nothing is stored. */
+    const DEFAULT_SCAN_LEVEL = 'mid'
 
     /* ────────────────────────────── palette ────────────────────────────── */
 
@@ -466,12 +478,44 @@ html[data-dsh-elwire] body::after {
     repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.3) 0, rgba(0, 0, 0, 0.3) 1px, rgba(0, 0, 0, 0) 1px, rgba(0, 0, 0, 0) 3px);
   opacity: 0.55;
 }
-/* Scanline overlay switch: default on, the settings page can turn it off. */
+/* Scanline overlay: off, or one of three intensity levels. */
 html[data-dsh-elwire][data-dsh-elwire-scanlines="off"] body::after {
   display: none;
 }
+html[data-dsh-elwire][data-dsh-elwire-scanlines="low"] body::after { opacity: 0.32; }
+html[data-dsh-elwire][data-dsh-elwire-scanlines="mid"] body::after { opacity: 0.55; }
+html[data-dsh-elwire][data-dsh-elwire-scanlines="high"] body::after { opacity: 0.8; }
+/* Motion (opt-in): a soft band sweeps down the viewport. Drifting the scanline
+   texture itself cannot read as motion at any speed — neighbouring lines are
+   identical, so the eye has no phase to track — while a band gives the sweep a
+   visible edge. Transform only, so the compositor carries every frame. */
+@keyframes elw-scan-sweep {
+  from { transform: translateY(-120%); }
+  to { transform: translateY(320%); }
+}
+html[data-dsh-elwire][data-dsh-elwire-scanline-motion] body::before {
+  content: '';
+  position: fixed;
+  inset: 0 auto auto 0;
+  width: 100%;
+  height: 35vh;
+  z-index: 2147483000;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    color-mix(in srgb, var(--el-bloom) 5%, transparent) 35%,
+    color-mix(in srgb, var(--el-bloom) 10%, transparent) 50%,
+    color-mix(in srgb, var(--el-bloom) 5%, transparent) 65%,
+    transparent 100%
+  );
+  animation: elw-scan-sweep 7s linear infinite;
+  will-change: transform;
+}
 @media (prefers-reduced-motion: reduce) {
-  html[data-dsh-elwire] body::after { opacity: 0.4; }
+  html[data-dsh-elwire][data-dsh-elwire-scanline-motion] body::before {
+    display: none;
+  }
 }
 `
 
@@ -479,35 +523,51 @@ html[data-dsh-elwire][data-dsh-elwire-scanlines="off"] body::after {
 
     const ZH = {
       title: 'EL 线框主题',
-      'page.description': '电致发光复古外观：暖黑底、琥珀或金黄灯丝、外溢辉光与静态扫描线。固定深色，只改颜色与质感，不动字体和布局。',
+      'page.description': '电致发光复古外观：暖黑底、琥珀或金黄灯丝、外溢辉光。固定深色，只改颜色、辉光与圆角，字体和排版保持原样。',
       'group.theme': '主题',
       enabled: '启用',
-      'enabled.description': '关闭后立即恢复宿主原样；选择只存在本地。',
+      'enabled.description': '关闭后立即恢复原样；所有选择只保存在这台设备上。',
       'palette.label': '配色',
-      'palette.description': '两套配色共用同一组样式，只换灯丝颜色与底色。',
+      'palette.description': '两套配色只换灯丝颜色和底色，其余完全一致。',
       'palette.amber': '琥珀橙',
       'palette.gold': '金黄',
-      'group.effects': '效果',
+      'group.glow': '发光',
+      'group.screen': '屏幕痕迹',
       flood: '全局强辉光',
-      'flood.description': '整站文字统一使用最强的一档辉光。',
-      scanlines: '扫描线',
-      'scanlines.description': '视口上的一层静态扫描线与暗角。',
+      'flood.description': '全界面文字都用最强的一档辉光。',
+      scanlines: '扫描线与暗角',
+      'scanlines.description': 'CRT 风格的扫描线与暗角。打开后，界面会从 EL 风格切到 CRT 风格。',
+      'scanline.level': '强度',
+      'scanline.level.description': '屏幕痕迹的浓淡；关闭后不可调。',
+      'scanline.low': '低',
+      'scanline.mid': '中',
+      'scanline.high': '高',
+      'scanline.motion': '光带动效',
+      'scanline.motion.description': '一条柔和光带每 7 秒从屏幕上扫过；系统开启「减少动态效果」时会停下。',
     }
     const EN = {
       title: 'EL wire theme',
-      'page.description': 'Electroluminescent retro look: warm-black panels, amber or gold filament type, blooming glow and a static scanline pass. Always dark; colours and texture only, never the font or the layout.',
+      'page.description': 'Electroluminescent retro look: warm-black panels, amber or gold filament type, blooming glow. Always dark — colour, glow and corner radii only; the type and layout stay exactly as they are.',
       'group.theme': 'Theme',
       enabled: 'Enable',
-      'enabled.description': 'Turning it off restores the stock appearance immediately; the choice is stored locally.',
+      'enabled.description': 'Turning it off restores the original look immediately; your choices stay on this device.',
       'palette.label': 'Palette',
-      'palette.description': 'Both palettes share the same stylesheet; only the filament colour and the base change.',
+      'palette.description': 'The two palettes differ only in filament colour and base; everything else is shared.',
       'palette.amber': 'Amber',
       'palette.gold': 'Gold',
-      'group.effects': 'Effects',
+      'group.glow': 'Glow',
+      'group.screen': 'Screen artifacts',
       flood: 'Global strong glow',
-      'flood.description': 'Raises every text run to the strongest glow layer.',
-      scanlines: 'Scanlines',
-      'scanlines.description': 'A static scanline and vignette pass over the viewport.',
+      'flood.description': 'Puts every text run on the strongest glow layer.',
+      scanlines: 'Scanlines and vignette',
+      'scanlines.description': 'CRT-style scanlines and vignette. Turning it on switches the interface from the EL style to the CRT style.',
+      'scanline.level': 'Intensity',
+      'scanline.level.description': 'How strong the screen artifacts read; unavailable while they are off.',
+      'scanline.low': 'Low',
+      'scanline.mid': 'Medium',
+      'scanline.high': 'High',
+      'scanline.motion': 'Band sweep',
+      'scanline.motion.description': 'A soft band sweeps down the screen every 7 seconds; it stops when the system asks for reduced motion.',
     }
 
     const readDict = (locale) => {
@@ -625,6 +685,8 @@ html[data-dsh-elwire][data-dsh-elwire-scanlines="off"] body::after {
       let palette = readPalette()
       let flood = readFlood()
       let scanlines = readScanlines()
+      let scanlineLevel = readScanlineLevel()
+      let scanlineMotion = readScanlineMotion()
       /** Disposer of the live token-override layer, if any. */
       let layerDispose = null
       /** True while a layer registration is in flight, to absorb the echo. */
@@ -636,9 +698,9 @@ html[data-dsh-elwire][data-dsh-elwire-scanlines="off"] body::after {
       const listeners = new Set()
       // One stable snapshot object: useSyncExternalStore re-renders by identity,
       // and the row reads every control from the same value.
-      let snapshot = { enabled, palette, flood, scanlines }
+      let snapshot = { enabled, palette, flood, scanlines, scanlineLevel, scanlineMotion }
       const notify = () => {
-        snapshot = { enabled, palette, flood, scanlines }
+        snapshot = { enabled, palette, flood, scanlines, scanlineLevel, scanlineMotion }
         for (const listener of [...listeners]) {
           try { listener() } catch { /* one broken subscriber must not stop the rest */ }
         }
@@ -677,6 +739,21 @@ html[data-dsh-elwire][data-dsh-elwire-scanlines="off"] body::after {
           if (value === scanlines) return
           scanlines = value
           writeScanlines(value)
+          applyState()
+          notify()
+        },
+        setScanlineLevel(next) {
+          if (!SCAN_LEVELS.includes(next) || next === scanlineLevel) return
+          scanlineLevel = next
+          writeScanlineLevel(next)
+          applyState()
+          notify()
+        },
+        setScanlineMotion(next) {
+          const value = Boolean(next)
+          if (value === scanlineMotion) return
+          scanlineMotion = value
+          writeScanlineMotion(value)
           applyState()
           notify()
         },
@@ -749,12 +826,15 @@ html[data-dsh-elwire][data-dsh-elwire-scanlines="off"] body::after {
             root.setAttribute(ATTR, '')
             if (flood) root.setAttribute(FLOOD_ATTR, '')
             else root.removeAttribute(FLOOD_ATTR)
-            root.setAttribute(SCAN_ATTR, scanlines ? 'on' : 'off')
+            root.setAttribute(SCAN_ATTR, scanlines ? scanlineLevel : 'off')
+            if (scanlines && scanlineMotion) root.setAttribute(SCAN_MOTION_ATTR, '')
+            else root.removeAttribute(SCAN_MOTION_ATTR)
             ensureLayer()
           } else {
             root.removeAttribute(ATTR)
             root.removeAttribute(FLOOD_ATTR)
             root.removeAttribute(SCAN_ATTR)
+            root.removeAttribute(SCAN_MOTION_ATTR)
             dropLayer()
           }
           syncBodyScheme()
@@ -769,6 +849,7 @@ html[data-dsh-elwire][data-dsh-elwire-scanlines="off"] body::after {
         const previousAttr = root.getAttribute(ATTR)
         const previousFlood = root.getAttribute(FLOOD_ATTR)
         const previousScan = root.getAttribute(SCAN_ATTR)
+        const previousScanMotion = root.getAttribute(SCAN_MOTION_ATTR)
         applyState()
         return () => {
           if (previousAttr === null) root.removeAttribute(ATTR)
@@ -777,6 +858,8 @@ html[data-dsh-elwire][data-dsh-elwire-scanlines="off"] body::after {
           else root.setAttribute(FLOOD_ATTR, previousFlood)
           if (previousScan === null) root.removeAttribute(SCAN_ATTR)
           else root.setAttribute(SCAN_ATTR, previousScan)
+          if (previousScanMotion === null) root.removeAttribute(SCAN_MOTION_ATTR)
+          else root.setAttribute(SCAN_MOTION_ATTR, previousScanMotion)
           dropLayer()
           if (forcedDark) {
             if (!resolvedDark()) document.body?.removeAttribute('data-ds-dark-theme')
@@ -1001,7 +1084,7 @@ html[data-dsh-elwire][data-dsh-elwire-scanlines="off"] body::after {
             description: t('palette.description'),
             muted: !on,
           }, paletteControl),
-          h(Caption, null, t('group.effects')),
+          h(Caption, null, t('group.glow')),
           h(Row, { title: t('flood'), description: t('flood.description'), muted: !on },
             h(Switch, {
               checked: state.flood,
@@ -1009,13 +1092,59 @@ html[data-dsh-elwire][data-dsh-elwire-scanlines="off"] body::after {
               disabled: !on,
               onChange: () => rowStore.setFlood(!state.flood),
             })),
+          h(Caption, null, t('group.screen')),
           h(Row, { title: t('scanlines'), description: t('scanlines.description'), muted: !on },
             h(Switch, {
               checked: state.scanlines,
               label: t('scanlines'),
               disabled: !on,
               onChange: () => rowStore.setScanlines(!state.scanlines),
-            })))
+            })),
+          h(Row, {
+            title: t('scanline.level'),
+            description: t('scanline.level.description'),
+            muted: !on || !state.scanlines,
+          },
+          h('div', {
+            role: 'group',
+            'aria-label': t('scanline.level'),
+            style: { display: 'flex', gap: '6px' },
+          },
+          ...SCAN_LEVELS.map((level) => {
+            const selected = state.scanlineLevel === level
+            const disabled = !on || !state.scanlines
+            return h('button', {
+              key: level,
+              type: 'button',
+              'aria-pressed': selected,
+              disabled,
+              onClick: () => rowStore.setScanlineLevel(level),
+              style: {
+                padding: '4px 10px',
+                borderRadius: '2px',
+                border: selected
+                  ? '1px solid var(--dsw-alias-brand-primary)'
+                  : '1px solid var(--dsw-alias-border-l2)',
+                background: selected ? 'var(--dsw-alias-interactive-bg-active)' : 'transparent',
+                color: selected ? 'var(--dsw-alias-label-primary)' : 'var(--dsw-alias-label-secondary)',
+                font: 'inherit',
+                fontSize: '12px',
+                lineHeight: '18px',
+                cursor: disabled ? 'default' : 'pointer',
+              },
+            }, t(`scanline.${level}`))
+          }))),
+          h(Row, {
+            title: t('scanline.motion'),
+            description: t('scanline.motion.description'),
+            muted: !on || !state.scanlines,
+          },
+          h(Switch, {
+            checked: state.scanlineMotion,
+            label: t('scanline.motion'),
+            disabled: !on || !state.scanlines,
+            onChange: () => rowStore.setScanlineMotion(!state.scanlineMotion),
+          })))
         }
 
         // A duplicate registration would throw out of apply, so the failure is
@@ -1137,9 +1266,9 @@ html[data-dsh-elwire][data-dsh-elwire-scanlines="off"] body::after {
     const readScanlines = () => {
       try {
         const stored = localStorage.getItem(SCAN_KEY)
-        return stored === null ? true : stored === '1'
+        return stored === null ? DEFAULT_SCANLINES : stored === '1'
       } catch {
-        return true
+        return DEFAULT_SCANLINES
       }
     }
 
@@ -1147,10 +1276,32 @@ html[data-dsh-elwire][data-dsh-elwire-scanlines="off"] body::after {
       try { localStorage.setItem(SCAN_KEY, value ? '1' : '0') } catch { /* storage may be blocked */ }
     }
 
+    const readScanlineLevel = () => {
+      try {
+        const stored = localStorage.getItem(SCAN_LEVEL_KEY)
+        return SCAN_LEVELS.includes(stored) ? stored : DEFAULT_SCAN_LEVEL
+      } catch {
+        return DEFAULT_SCAN_LEVEL
+      }
+    }
+
+    const writeScanlineLevel = (value) => {
+      try { localStorage.setItem(SCAN_LEVEL_KEY, value) } catch { /* storage may be blocked */ }
+    }
+
+    const readScanlineMotion = () => {
+      try { return localStorage.getItem(SCAN_MOTION_KEY) === '1' } catch { return false }
+    }
+
+    const writeScanlineMotion = (value) => {
+      try { localStorage.setItem(SCAN_MOTION_KEY, value ? '1' : '0') } catch { /* storage may be blocked */ }
+    }
+
     // Exposed for tests and inspection only; the loader reads inject/apply.
     return {
       inject: ['theme'], apply, buildTokens, CSS, PALETTES, PALETTE_IDS, DEFAULT_PALETTE,
-      STORAGE_KEY, PALETTE_KEY, FLOOD_KEY, SCAN_KEY, ATTR, FLOOD_ATTR, SCAN_ATTR,
+      STORAGE_KEY, PALETTE_KEY, FLOOD_KEY, SCAN_KEY, SCAN_LEVEL_KEY, SCAN_MOTION_KEY,
+      ATTR, FLOOD_ATTR, SCAN_ATTR, SCAN_MOTION_ATTR, SCAN_LEVELS, DEFAULT_SCAN_LEVEL, DEFAULT_SCANLINES,
       hover: { pickHoverSelectors, buildHoverCss, HOVER_CAP },
     }
   },

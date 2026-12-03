@@ -115,7 +115,11 @@ const splitSelectors = (text) => {
   return parts
 }
 
-const unscoped = css
+/* Keyframe bodies (`from`/`to`) are not selectors: strip them before the
+   scope audit, or they read as unscoped rules. */
+const styleRules = css.replace(/@keyframes\s+[\w-]+\s*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/gu, '')
+
+const unscoped = styleRules
   .split('}')
   .map((block) => block.split('{')[0].trim())
   .filter((selector) => selector && !selector.startsWith('@media') && !selector.startsWith('/*'))
@@ -133,6 +137,15 @@ assert.equal(typeof api.SCAN_ATTR, 'string')
 assert.equal(typeof api.SCAN_KEY, 'string')
 assert.ok(css.includes(`[${api.SCAN_ATTR}="off"]`), 'the overlay must honour the scanline attribute')
 assert.ok(css.includes('body::after'), 'the overlay itself must exist')
+
+/* Intensity levels and the drift switch are keyed on their own attributes. */
+assert.deepEqual([...api.SCAN_LEVELS], ['low', 'mid', 'high'])
+assert.equal(api.DEFAULT_SCAN_LEVEL, 'mid')
+assert.equal(api.DEFAULT_SCANLINES, false, 'screen artifacts are opt-in: EL panels do not scan')
+assert.equal(typeof api.SCAN_MOTION_ATTR, 'string')
+assert.ok(css.includes(`[${api.SCAN_ATTR}="high"]`), 'the stylesheet must carry the intensity levels')
+assert.ok(css.includes(`[${api.SCAN_MOTION_ATTR}]`), 'the stylesheet must key the drift on its attribute')
+assert.ok(css.includes('@keyframes elw-scan-sweep'), 'the sweep keyframes must exist')
 
 /* The flood halo scales with the font size, and dim text tiers rise under it. */
 assert.ok(tokens['--el-glow-flood'].dark.includes('0.21em'), 'the flood must scale with the font size')
