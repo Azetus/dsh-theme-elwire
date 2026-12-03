@@ -1,6 +1,6 @@
 {
   "name": "dsh-theme-elwire",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Electroluminescent (EL) retro theme for the DSH Web UI: warm-black panels, amber glow, lit hairlines. Always dark; the host font stays untouched.",
   "type": "module",
   "license": "MIT",
